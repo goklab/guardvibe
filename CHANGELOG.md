@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.84.0] - 2026-12-01
+
+### Added — 5 rules from daily intel: cross-spawn, react-router, engine.io, vite-plus, isomorphic-git (687 → 692 rules)
+- **VG1337 — cross-spawn on Windows escapes batch file arguments for only one cmd.exe parse outside node_modules/.bin shims, so a crafted argument to npm.cmd or any %*-forwarding batch file breaks out of its quotes and runs arbitrary commands (CVE-2026-137199 / GHSA-ghv9-86vm-4v8m, critical).** Before 6.0.7 and 7.0.0–7.0.x, fixed 6.0.7 / 7.1.0; every line below 6, exact 6.0.0–6.0.6 and exact or ~7.0.x pins are flagged, ^6, ~6.0 and ^7 are not. 14 tests.
+- **VG1338 — React Router unbounded route-manifest path expansion DoS and turbo-stream deserializer prototype pollution, residual window after VG1086 (CVE-2026-139995 / GHSA-2rq8-3rm6-2w8f, CVE-2026-139996 / GHSA-qhgm-jj2j-75wj, high).** 7.15.0–7.18.4 and 8.0.0–8.5.0, fixed 7.18.5 / 8.5.1; exact and ~7.15–~7.17 / ~8.0–~8.4 pins are flagged, carets and ~7.18 / ~8.5 are not. 17 tests.
+- **VG1339 — engine.io leaves aborted invalid upgrade sockets without an error listener, so an ECONNRESET throws an uncaught exception and kills the process (CVE-2026-137200 / GHSA-v775-f652-7rv6, high).** Before 6.6.12, fixed 6.6.12; covers every line below 6.5 and 6.6.10–6.6.11 (6.5.x–6.6.9 already flagged by VG1135 / VG1177); ^6 and ~6.6 are not flagged. 14 tests.
+- **VG1340 — Vite+ takes its registry from a project .npmrc, interpolates the registry's version string unquoted into shell output of vp env use, and runs its pnpm download without a digest check (CVE-2026-137190 / GHSA-p79r-mf8q-r78h, CVE-2026-137191 / GHSA-5qr3-w62x-jmwx, high).** Up to 1.5.0, fixed 1.5.1; ^0.x, ~0.x, ~1.0–~1.4 and exact pins are flagged, ^1 and ~1.5 are not. 10 tests.
+- **VG1341 — isomorphic-git cherry-pick writes through tracked symlinks outside the worktree, and .git::$INDEX_ALLOCATION aliases the gitdir on NTFS, residual window after VG1309 (CVE-2026-86017 / GHSA-pvh8-4vwp-j58p, CVE-2026-77355 / GHSA-6fxm-h49m-4fg3, high).** 1.38.6–1.38.7, fixed 1.38.8; exact pins only. 8 tests.
+
+CVE version-pin rule count 312 → 317.
+
 ## [3.83.0] - 2026-11-27
 
 ### Added — 2 rules from daily intel: ruflo, @appium/storage-plugin (685 → 687 rules)
