@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.85.0] - 2026-12-02
+
+### Added — 5 rules from daily intel: minimatch, ws, websocket-driver, react-router, http-proxy-middleware (692 → 697 rules)
+- **VG1342 — minimatch 11.0.0 mergeRows() joins the whole row at every part position, so a long wildcard-only pattern compiles in quadratic time and blocks the event loop for seconds (CVE-2026-140008 / GHSA-cf2h-pxjq-68xw, high).** 11.0.0–11.0.6, fixed 11.0.7; exact pins only. 9 tests.
+- **VG1343 — ws queues automatic Pong replies without limit, so a peer that floods Ping frames and stops reading exhausts memory, residual window after VG1128 (CVE-2026-140009 / GHSA-37g9-w4hg-h9qr, high).** Before 5.2.8, 6.2.7, 7.5.14 and 8.23.0; covers 0.x, 1.0.x, 5.2.5–5.2.7, 6.2.4–6.2.6, 7.5.11–7.5.13 and 8.21.0–8.22.x (the rest already flagged by VG1128 and older ws rules); ^0.x, ^1.0, ~8.21 / ~8.22 are flagged, ^5–^8 are not. 22 tests.
+- **VG1344 — websocket-driver draft75/76 parser corruption and crash, Sec-WebSocket-Key1 overflow crash, pong-payload prototype lookup crash, zero-length fragment and post-close buffering memory exhaustion (CVE-2026-140004 / GHSA-v36f-rjg3-3v46, CVE-2026-140003 / GHSA-c4gv-fww2-jp3r, CVE-2026-140005 / GHSA-9g4r-f5gq-qjrr, CVE-2026-140001 / GHSA-7487-9gcw-9w8w, CVE-2026-140002 / GHSA-v674-7268-hvqh, critical).** Before 0.8.1 (three fixed in 0.8.0, two in 0.8.1); every 0.0–0.7 spec and exact 0.8.0 are flagged, ^0.8 / ~0.8 are not. 12 tests.
+- **VG1345 — React Router matchPath / matchRoutes trailing-slash handling backtracks polynomially on crafted paths, residual 6.x window (CVE-2026-139998 / GHSA-x8j4-g9rr-8j87, high).** 6.0.0 before 7.18.3 and 8.0.0 before 8.3.1; 7.x and 8.x already flagged by VG1086 / VG1338, so this rule covers 6.x only, where no fix exists — ^, ~ and exact 6.x are flagged. 11 tests.
+- **VG1346 — http-proxy-middleware leaves Upgrade requests outside pathFilter without a socket error listener, so a reset connection crashes the gateway (CVE-2026-140102 / GHSA-hvp5-3mrg-q5hg, high).** 0.8.0 before 2.0.12, 3.0.0 before 3.0.11, 4.0.0 before 4.2.2; 0.8+ and 1.x (^, ~, exact), ~4.0 / ~4.1 and exact pins below each fix are flagged, ^2–^4 and ~2.0 / ~3.0 / ~4.2 are not. 18 tests.
+
+CVE version-pin rule count 317 → 322.
+
 ## [3.84.0] - 2026-12-01
 
 ### Added — 5 rules from daily intel: cross-spawn, react-router, engine.io, vite-plus, isomorphic-git (687 → 692 rules)
