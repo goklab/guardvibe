@@ -5,6 +5,16 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.86.0] - 2026-12-03
+
+### Added — 4 rules from daily intel: mcp-ssh-manager, codebase-memory-mcp, tar, @convex-dev/auth (697 → 701 rules)
+- **VG1347 — mcp-ssh-manager builds ssh_backup_* and ssh_db_* remote commands from unescaped tool arguments, so a crafted argument runs arbitrary commands on every managed SSH host; ssh_db_list stays reachable in readonly mode (CVE-2026-129995 / GHSA-qwwm-vrm9-4mw8, CVE-2026-77383 / GHSA-4jx9-2fwj-pg4j, high).** Before 3.8.5 (database helpers fixed in 3.6.7, backup tools in 3.8.5); 0.x–2.x (^, ~, exact), ~3.0–~3.7 and exact pins are flagged, ^3 and ~3.8 are not. 10 tests.
+- **VG1348 — codebase-memory-mcp heap overflow when indexing a repository with a crafted .codebase-memory/ artifact, and stack out-of-bounds write from a query_graph RETURN / WITH clause with more than 32 items (CVE-2026-114495 / GHSA-8xwq-xv2x-853r, CVE-2026-114494 / GHSA-vpgh-g3jg-ggx9, high).** Before 0.9.0; every 0.0–0.8 spec is flagged. 9 tests.
+- **VG1349 — node-tar cluster of 19 advisories: lexical symlink containment checks let extraction escape the target directory, PAX / GNU / ustar parsing differentials forge or hide entries, and small archives exhaust memory, crash or deadlock extraction (CVE-2026-140230 … CVE-2026-140252, high).** Before 8.0.0, plus 8.0.0–8.0.1 for the path-reservation exhaustion (fixed 8.0.2); every 0.x–7.x spec and exact 8.0.0 / 8.0.1 are flagged, ^8 and ~8.0 are not; specs already flagged by VG909 are excluded so the two rules do not overlap. 19 tests.
+- **VG1350 — Convex Auth did not rate-limit verification-code attempts, so an unauthenticated caller can brute-force Email / Phone OTP codes and take over accounts (CVE-2026-141544 / GHSA-c3rg-jwq9-3233, high).** Before 0.0.95; exact and ^0.0.x pins are flagged, ~0.0.x is not. 8 tests.
+
+CVE version-pin rule count 322 → 326.
+
 ## [3.85.0] - 2026-12-02
 
 ### Added — 5 rules from daily intel: minimatch, ws, websocket-driver, react-router, http-proxy-middleware (692 → 697 rules)
