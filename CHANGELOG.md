@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.87.0] - 2026-12-04
+
+### Added — 5 rules from daily intel: mongoose, dompurify, websocket-driver, html-minifier-next / html-minifier, @theia/* (701 → 706 rules)
+- **VG1351 — Mongoose sanitizeProjection can be bypassed with '+path' in exclusive projections, Map paths and aggregation-expression values, so a user-controlled projection returns select: false fields such as password hashes (CVE-2026-142596 / GHSA-xfcm-rmv3-crmq, high).** Residual window past VG1314: exact 8.24.7–8.24.9 and 9.11.4–9.12.1 and ~9.11.x are flagged (fixed 8.24.10 / 9.12.2); ^8, ^9, ~8.24 and ~9.12 are not. 15 tests.
+- **VG1352 — DOMPurify SAFE_FOR_TEMPLATES output with a nested <form> reassembles into a live {{…}} expression when reparsed via innerHTML, giving XSS through Vue / AngularJS in-DOM templates (CVE-2026-144292 / GHSA-hrxw-jjj6-2g2j, high).** Residual window past VG1264: exact 3.4.17+ and ~3.4.17+ are flagged (fixed 3.5.0); ^3 is not. 8 tests.
+- **VG1353 — websocket-driver keeps whole TCP read buffers alive through 1-byte fragment slices, letting an unauthenticated client exhaust server memory (CVE-2026-140000 / GHSA-j7r2-xppq-m353, high).** Residual window past VG1344: exact 0.8.1 is flagged (fixed 0.8.2); ^0.8 and ~0.8 are not. 7 tests.
+- **VG1354 — html-minifier-next and html-minifier minify() regexes backtrack quadratically on htmlmin:ignore blocks and default custom fragments, stalling the process on one large input (CVE-2026-140010 / GHSA-9wmg-23wv-h297, high).** html-minifier-next up to 9.1.1 (fixed 9.1.2) and html-minifier 3.1.1–5.0.0 (fixed 5.0.1); ^9 / ~9.1 and ^5 / ~5.0 are not flagged. 20 tests.
+- **VG1355 — Eclipse Theia request-service RPC fetches attacker URLs server-side and returns the body (SSRF), and a fail-open WebSocket origin check lets a foreign page open a shell terminal and run commands (CVE-2026-10055 / GHSA-2m57-xxmh-v696, CVE-2026-10054 / GHSA-78g8-vm3p-97c6, high).** @theia/core and @theia/terminal 1.8.1–1.72.x, @theia/request 1.26.0–1.72.x (fixed 1.73.0); ^1 is not flagged. 16 tests.
+
+CVE version-pin rule count 326 → 331.
+
 ## [3.86.0] - 2026-12-03
 
 ### Added — 4 rules from daily intel: mcp-ssh-manager, codebase-memory-mcp, tar, @convex-dev/auth (697 → 701 rules)
