@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.88.0] - 2026-12-05
+
+### Added — 5 rules from daily intel: cross-spawn, websocket-driver, engine.io, vue-i18n / vue-i18n-bridge, vue-i18n / petite-vue-i18n / @intlify/* (706 → 711 rules)
+- **VG1356 — cross-spawn on Windows skips batch-file argument escaping when the command contains quotes, a cmd.exe separator or trailing whitespace, or when options.env.PATHEXT differs, so an argument such as "&calc runs arbitrary commands (CVE-2026-137197 / GHSA-w3gc-668g-rf8f, high).** Residual window past VG1337: exact 6.0.7 and 7.1.0 are flagged (fixed 6.0.8 / 7.1.1); ^ and ~ ranges are not. 11 tests.
+- **VG1357 — websocket-driver crashes when message data arrives in the same TCP chunk as the handshake headers, and buffers without limit when a client ignores the server's Close frame (CVE-2026-144303 / GHSA-mxfr-rg9v-vp3c, CVE-2026-144302 / GHSA-pgmr-8h6h-x8vv, high).** Residual window past VG1353: exact 0.8.2 is flagged (fixed 0.8.3); ^0.8 and ~0.8 are not. 7 tests.
+- **VG1358 — engine.io buffers polling POST bodies chunk by chunk without a bound, so many tiny chunks exhaust server memory (CVE-2026-144306 / GHSA-c8pq-854x-25q2, high).** Residual window past VG1339: exact 6.6.12 is flagged (fixed 6.6.13); ^6 and ~6.6 are not. 8 tests.
+- **VG1359 — Vue I18n merge/set methods write into Object.prototype, the global Object or built-ins when the locale argument is '__proto__', 'constructor' or another prototype member (CVE-2026-144409 / GHSA-mp7h-j8pr-w35w, high).** End-of-life lines with no fix: every vue-i18n 7.x/8.x spec (exact, ~, ^) and every vue-i18n-bridge spec are flagged; 9.x–11.4.13 is already covered by VG1287/VG1334; pre-releases are not pinned. 13 tests.
+- **VG1360 — Vue I18n sanitizeTranslatedHtml leaves javascript: URLs in unterminated attribute values, which in SSR run on into the page and execute (CVE-2026-144408 / GHSA-9qc3-h48f-7h96, high).** Residual window past VG1287: exact 11.4.14–11.4.18 of vue-i18n, petite-vue-i18n, @intlify/core-base, @intlify/core, @intlify/vue-i18n-core and @intlify/shared are flagged (fixed 11.4.19); ^11 and ~11.4 are not. 14 tests.
+
+CVE version-pin rule count 331 → 336.
+
 ## [3.87.0] - 2026-12-04
 
 ### Added — 5 rules from daily intel: mongoose, dompurify, websocket-driver, html-minifier-next / html-minifier, @theia/* (701 → 706 rules)
