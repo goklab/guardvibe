@@ -5,6 +5,13 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.89.0] - 2026-12-07
+
+### Added — 1 rule from daily intel: @imrrd/powershell-mcp / powershell-mcp (711 → 712 rules)
+- **VG1361 — PowerShell MCP passes the caller's WinRM username and plaintext password inside the -Command argument of the spawned powershell process, so process-creation logs, EDR / SIEM telemetry and local users can recover the credential (CVE-2026-137184 / GHSA-mf4q-589h-8gwx, high).** @imrrd/powershell-mcp 0.3.2–0.5.2 (fixed 0.5.3) and the deprecated unscoped powershell-mcp (all releases, no fix); every 0.3.x / 0.4.x spec and exact 0.5.0–0.5.2 are flagged, ^0.5 and ~0.5 are not; every powershell-mcp spec is flagged. 16 tests.
+
+CVE version-pin rule count 336 → 337.
+
 ## [3.88.0] - 2026-12-05
 
 ### Added — 5 rules from daily intel: cross-spawn, websocket-driver, engine.io, vue-i18n / vue-i18n-bridge, vue-i18n / petite-vue-i18n / @intlify/* (706 → 711 rules)
