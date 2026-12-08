@@ -5,6 +5,15 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.90.0] - 2026-12-08
+
+### Added — 3 rules from daily intel: unzipper, whatsapp-api-js, express-restify-mongoose (712 → 715 rules)
+- **VG1362 — unzipper Extract() validates entry paths with a string-prefix check, so an entry like `../dest-evil/x` escapes into a sibling directory sharing the extraction root's name prefix (CVE-2026-59972 / GHSA-2756-j7rr-9464, high).** Every release up to 0.12.3 (includes the CVE-2018-1002203 range), fixed in 0.12.4; every 0.0.x–0.11.x spec and exact 0.12.0–0.12.3 are flagged, ^0.12 and ~0.12 are not. 11 tests.
+- **VG1363 — whatsapp-api-js node:http and Vercel webhook middlewares buffer the whole POST body before verifying the signature, so an unauthenticated caller can exhaust process memory (CVE-2026-84991 / GHSA-647v-fx48-f595, high).** Every release up to 6.2.1, fixed in 6.2.2; every 0.x–5.x spec, exact 6.0.0–6.2.1 and ~6.0 / ~6.1 are flagged, ^6 and ~6.2 are not. 10 tests.
+- **VG1364 — express-restify-mongoose passes user-supplied query JSON to Mongoose .where() filtering only $regex, so $where / $function / $accumulator run JavaScript on the MongoDB server (CVE-2026-85281 / GHSA-5r4m-2pw8-7gvw, high).** Every release before 9.0.13, fixed in 9.0.13; every 0.x–8.x spec and exact 9.0.0–9.0.12 are flagged, ^9 and ~9.0 are not. 10 tests.
+
+CVE version-pin rule count 337 → 340.
+
 ## [3.89.0] - 2026-12-07
 
 ### Added — 1 rule from daily intel: @imrrd/powershell-mcp / powershell-mcp (711 → 712 rules)
