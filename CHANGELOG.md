@@ -5,6 +5,16 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.91.0] - 2026-12-09
+
+### Added — 4 rules from daily intel: mongodb, @phala/dcap-qvl, frontmcp, @mobilenext/mobile-mcp (715 → 719 rules)
+- **VG1365 — the mongodb driver, with timeoutMS set, threw MongoOperationTimeoutError after a write was sent but returned the connection to the pool with the reply unread, so the next operation received another operation's reply (CVE-2026-119179 / GHSA-77w5-j825-v4qm, high).** 6.11.0–6.21.x fixed in 6.22.0, 7.0.0–7.7.x fixed in 7.8.0; exact and tilde pins on those minors are flagged, caret is not. 13 tests.
+- **VG1366 — the JavaScript DCAP verifier in @phala/dcap-qvl never verified CRL signatures, issuers or validity dates and failed open on malformed CRLs, so attacker-supplied collateral decides revocation (CVE-2026-102355 / GHSA-2cjj-h43h-m6xj, high).** Every release up to 0.5.2, fixed in 0.5.3; every 0.0.x–0.4.x spec and exact 0.5.0–0.5.2 are flagged, ^0.5 and ~0.5 are not. 9 tests.
+- **VG1367 — frontmcp install joined the fetched manifest's name and bundle into ~/.frontmcp/apps without validation, so a "../.." name overwrites files such as ~/.bashrc (CVE-2026-67534 / GHSA-h8wf-g76c-wjwg, high).** Every release up to 1.5.6, fixed in 1.5.7; every 0.x spec, exact 1.0.0–1.5.6 and ~1.0–~1.4 are flagged, ^1 and ~1.5 are not. 10 tests.
+- **VG1368 — @mobilenext/mobile-mcp's SSE mode (--port) bound Express to 0.0.0.0 with no authentication, exposing every device-control tool to the local network (CVE-2026-108391 / GHSA-7fcv-4hr6-54fw, high).** Every release before 0.0.51, fixed in 0.0.51; exact and ^ specs on 0.0.0–0.0.50 are flagged, ~0.0 is not. 8 tests.
+
+CVE version-pin rule count 340 → 344.
+
 ## [3.90.0] - 2026-12-08
 
 ### Added — 3 rules from daily intel: unzipper, whatsapp-api-js, express-restify-mongoose (712 → 715 rules)
