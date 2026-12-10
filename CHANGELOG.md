@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.92.0] - 2026-12-10
+
+### Added — 5 rules from daily intel: mongodb, @circleci/mcp-server-circleci, @contract-case/case-connector, d9, @enclave-vm/core (719 → 724 rules)
+- **VG1369 — the mongodb driver checked mongodb+srv:// SRV targets against the parent domain before canonicalizing them, so a target like `attacker.example/.cluster.example.com` redirects database traffic to an attacker host and TLS validates the attacker's certificate (CVE-2026-126837 / GHSA-qmhq-mh7j-xr7c, critical).** 3.3.3 through 7.7.x, fixed only in 7.8.0; every 3.3.3–6.x spec (no fixed release on those majors) and exact/tilde 7.0–7.7 are flagged, ^7 is not. 13 tests.
+- **VG1370 — @circleci/mcp-server-circleci interpolated run_evaluation_tests file names unquoted into CI shell commands (unauthenticated RCE in shared-token mode, CVE-2026-95856 / GHSA-m9x7-h9px-p447, critical) and did not validate Host/Origin, so DNS rebinding invoked tools with the developer's PAT (CVE-2026-95855 / GHSA-jwj7-74jh-p5c4, critical).** Every release before 0.17.0; every 0.0.x–0.16.x spec is flagged. 8 tests.
+- **VG1371 — @contract-case/case-connector's unauthenticated loopback gRPC server passed LOAD_PLUGIN module names to dynamic import(), so a local process runs arbitrary code via a data: URI (CVE-2026-71484 / GHSA-q786-2x7v-hqmc, high).** 0.16.0–0.29.x, fixed in 0.30.0; every 0.16.x–0.29.x spec is flagged. 9 tests.
+- **VG1372 — d9 (@wbce-d9/api, @wbce-d9/directus9) Webhook Flow secret leak, concealed-field extraction via aggregates, missing COOP on SSO pages and GraphQL alias health-check DoS (GHSA-783c-g97w-mq7q / GHSA-3xcw-6mj4-4c25 / GHSA-qvr7-q37g-v896 / GHSA-3hmc-phch-vq53, high).** @wbce-d9/api < 12.7.3 and @wbce-d9/directus9 < 12.0.25 (union of the nested ranges); pre-12 lines with any prefix, exact pins and tilde below the fix minor are flagged, ^12 is not. 15 tests.
+- **VG1373 — @enclave-vm/core sandbox escapes to a host Function constructor via bind chains and host-realm functions behind the membrane, plus a Node.js 24 host crash (CVE-2026-103934 / GHSA-r2vf-x7cg-3g52, CVE-2026-129311 / GHSA-7h2h-f5h3-mjg5, critical; CVE-2026-129310 / GHSA-j3v4-xfqw-7r96, high).** Every release up to 2.18.x, fixed in 2.19.0; every 0.x/1.x spec and exact/tilde 2.0–2.18 are flagged, ^2 is not. 10 tests.
+
+CVE version-pin rule count 344 → 349.
+
 ## [3.91.0] - 2026-12-09
 
 ### Added — 4 rules from daily intel: mongodb, @phala/dcap-qvl, frontmcp, @mobilenext/mobile-mcp (715 → 719 rules)
