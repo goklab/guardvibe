@@ -5,6 +5,16 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.93.0] - 2026-12-11
+
+### Added — 4 rules from daily intel: braintrust, @saulx/utils, @opena2a/aim-sdk, kanban (724 → 728 rules)
+- **VG1374 — braintrust's Claude Agent SDK instrumentation copied query() options into span metadata, so an Anthropic API key passed as `options.apiKey` was stored in Braintrust traces readable by anyone with project access (CVE-2026-85273 / GHSA-h8xp-g5cq-35xw, high).** 0.4.0 up to 3.23.0, fixed in 3.23.1; every 0.4–2.x spec, exact 3.0.0–3.23.0 and ~3.0–~3.22 are flagged, ^3 and ~3.23 are not. 13 tests.
+- **VG1375 — @saulx/utils deepMerge() and deepMergeArrays() copied `__proto__` from untrusted objects, polluting Object.prototype process-wide (CVE-2026-113777 / GHSA-h939-v5pf-p5xq, high).** Every release up to 6.7.2, fixed in 6.7.3; every 0.x–5.x spec, exact 6.0.0–6.7.2 and ~6.0–~6.6 are flagged, ^6 and ~6.7 are not. 10 tests.
+- **VG1376 — @opena2a/aim-sdk verifyDelegation / verifyDelegationChain never enforced the signed expiry window, so expired delegations (and children of expired parents) still verified (CVE-2026-82400 / GHSA-m735-6r63-9h7q, high).** 1.0.0–1.0.2, fixed in 1.0.3; only exact pins are flagged. 8 tests.
+- **VG1377 — the kanban CLI's local runCommand tRPC endpoint ran shell commands with no authentication or Host validation, reachable from any web page via DNS rebinding (CVE-2026-62678 / GHSA-33x2-jv8j-4cxv, high).** Every release up to 0.1.65, fixed in 0.1.66; every 0.0.x spec and exact 0.1.0–0.1.65 are flagged, ^0.1 and ~0.1 are not. 10 tests.
+
+CVE version-pin rule count 349 → 353.
+
 ## [3.92.0] - 2026-12-10
 
 ### Added — 5 rules from daily intel: mongodb, @circleci/mcp-server-circleci, @contract-case/case-connector, d9, @enclave-vm/core (719 → 724 rules)
