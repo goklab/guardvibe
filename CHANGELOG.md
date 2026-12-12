@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.94.0] - 2026-12-12
+
+### Added — 5 rules from daily intel: @circleci/mcp-server-circleci, @frontmcp/auth + @frontmcp/sdk, @convex-dev/auth, convex-helpers, convex (728 → 733 rules)
+- **VG1378 — @circleci/mcp-server-circleci's shared-token remote transport could be reached by any non-browser client that sends `Host: localhost`, giving unauthenticated tool calls (run_pipeline) under the org's CircleCI token (CVE-2026-95858 / GHSA-xv5j-cwgj-22r4, critical); outputDir and filename inputs also allowed arbitrary file writes (CVE-2026-95857 / GHSA-4pxc-9x5p-39fc, high).** Closes the 0.17.0–0.19.1 window left after VG1370, fixed in 0.19.2; every 0.17.x/0.18.x spec and exact 0.19.0–0.19.1 are flagged, ^0.19 and ~0.19 are not. 10 tests.
+- **VG1379 — @frontmcp/auth transparent mode added the token's own `iss` to the issuer allow-list and @frontmcp/sdk never checked `aud`, so any token signed by a configured JWKS key authenticated (CVE-2026-67532 / GHSA-hvvp-67p3-j379, high).** Both packages before 1.5.4; every 0.x spec, exact 1.0.0–1.5.3 and ~1.0–~1.4 are flagged, ^1 and ~1.5 are not. 12 tests.
+- **VG1380 — @convex-dev/auth verification codes can still be brute-forced into account takeover after the 0.0.95 fix (GHSA-hmvv-g278-4x95, critical).** Closes the 0.0.95–0.0.97 window left after VG1350, fixed in 0.0.98; exact and ^0.0.x pins are flagged, ~0.0.x is not. 9 tests.
+- **VG1381 — convex-helpers stream / paginator paginate() trusted client cursors outside the declared index range, returning other users' rows (GHSA-g5c8-w9fp-h5vm, high).** 0.1.64 up to 0.1.126, fixed in 0.1.127; only exact pins are flagged. 9 tests.
+- **VG1382 — convex CLI anonymous mode exposed every local deployment's admin key cross-origin (1.22–1.40, GHSA-p8mc-r577-q897) and via DNS rebinding (1.41–1.47, GHSA-qw8j-4xj7-6f28), letting any web page run code on the developer's machine (high).** Fixed in 1.48.0; exact 1.22.0–1.47.x and ~1.22–~1.47 are flagged, ^1 is not. 11 tests.
+
+CVE version-pin rule count 353 → 358.
+
 ## [3.93.0] - 2026-12-11
 
 ### Added — 4 rules from daily intel: braintrust, @saulx/utils, @opena2a/aim-sdk, kanban (724 → 728 rules)
