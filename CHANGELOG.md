@@ -5,6 +5,15 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.95.0] - 2026-12-13
+
+### Added — 3 rules from daily intel: vite + vite-plus, @wbce-d9/api + @wbce-d9/directus9, middleware-if-unless (733 → 736 rules)
+- **VG1383 — Vite's `__vite-browser-external` / `__vite-optional-peer-dep` virtual modules embedded the requested id without escaping, so one request to a network-exposed dev server injected code that Vite evaluated, giving remote code execution and reads outside `server.fs.allow` (CVE-2026-140097 / GHSA-p4f5-76q4-ffq7, critical, in CISA KEV since 2026-12-11).** Rule severity is high: only dev servers started with `--host` / `server.host` are reachable, matching VG1088 and VG1259. vite 4.0.0–6.4.5, 7.0.0–7.3.7, 8.0.0–8.1.6, 8.2.0–8.2.4, 8.3.0–8.3.6 and vite-plus <= 1.5.0; every 4.x/5.x spec is flagged (no fix on those lines), ^6/^7/^8 and tildes that reach a fix are not. 26 tests.
+- **VG1384 — d9 unauthenticated denial of service: `deep` query prototype pollution that crashes the process (GHSA-3422-566c-6jgv), Argon2 cost taken from a caller-supplied hash on `/utils/hash/verify` (GHSA-vj8w-6ggc-jp53), and unbounded image transform dimensions on `/assets` (GHSA-x6rf-prwv-q8pp), all high.** Closes the @wbce-d9/api 12.7.3–12.9.0 and @wbce-d9/directus9 12.0.25–12.0.28 window left after VG1372; fixed in 12.9.1 / 12.0.29. 14 tests.
+- **VG1385 — middleware-if-unless 1.6.0 hashed router cache keys from only the endpoint array's length, first and last entries, so colliding `.unless()` calls reused the wrong router and skipped auth middleware (CVE-2026-85710 / GHSA-qh3v-q696-68m4, high).** Exact 1.6.0 only; fixed in 1.6.1. 7 tests.
+
+CVE version-pin rule count 358 → 361.
+
 ## [3.94.0] - 2026-12-12
 
 ### Added — 5 rules from daily intel: @circleci/mcp-server-circleci, @frontmcp/auth + @frontmcp/sdk, @convex-dev/auth, convex-helpers, convex (728 → 733 rules)
