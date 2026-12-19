@@ -52,6 +52,10 @@ import { analyzeAuthCoverage, findMiddlewareFile, formatAuthCoverage } from "./t
 import { buildDeepScanPrompt, parseDeepScanResult, formatDeepScanFindings, callLLM } from "./tools/deep-scan.js";
 import { runFullAudit, formatAuditResult } from "./tools/full-audit.js";
 import { generateRemediationPlan, formatRemediationPlan } from "./tools/remediation-plan.js";
+import { resolveSafePath, setAllowedRoots, rootsFromFileUris } from "./utils/safe-path.js";
+import { walkJsFiles } from "./utils/safe-walk.js";
+import { BUILTIN_TOOL_NAME_SET } from "./server/builtin-tools.js";
+import { isSafeGitRef, resolveGitCommit } from "./tools/diff-aware.js";
 // verify-remediation logic is inline in the tool handler below
 
 // Helper: merge stats summary into JSON output instead of concatenating two JSON objects
@@ -64,6 +68,30 @@ function mergeStatsIntoOutput(results: string, summary: string, format: string):
     } catch { /* fall through */ }
   }
   return results + summary;
+}
+
+function mcpPathFailure(error: string) {
+  return { content: [{ type: "text" as const, text: JSON.stringify({ error }) }] };
+}
+
+function guardMcpPath(inputPath: string): { ok: true; path: string } | { ok: false; error: string } {
+  const result = resolveSafePath(inputPath);
+  if (!result.ok || !result.path) {
+    return { ok: false, error: result.error ?? "Path is outside the allowed project roots." };
+  }
+  return { ok: true, path: result.path };
+}
+
+async function refreshMcpRoots(): Promise<void> {
+  try {
+    const capabilities = server.server.getClientCapabilities();
+    if (!capabilities?.roots) return;
+    const listed = await server.server.listRoots();
+    const roots = rootsFromFileUris((listed.roots ?? []).map((root) => root.uri));
+    if (roots.length > 0) setAllowedRoots(roots);
+  } catch {
+    // Client does not support roots; keep the process working directory.
+  }
 }
 
 const server = new McpServer({
@@ -210,6 +238,10 @@ server.tool(
     baseline: z.string().optional().describe("Path to a previous scan JSON output file for baseline comparison (new/fixed/unchanged findings)"),
   },
   async ({ path, recursive, exclude, format, baseline }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const rules = getRules();
     const results = scanDirectory(path, recursive, exclude, format, rules, baseline);
     // Record stats from scan_directory results
@@ -242,6 +274,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
   },
   async ({ manifest_path, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(manifest_path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    manifest_path = guarded.path;
     const results = await scanDependencies(manifest_path, format);
     // Record dependency CVE stats
     const { resolve: resolvePath, dirname } = await import("path");
@@ -268,6 +304,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (guardvibe.slopscan.v1 for agents)"),
   },
   async ({ path, online, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     try {
       const results = await scanHallucinatedPackages(path, format, { online });
       const { resolve: resolvePath } = await import("path");
@@ -293,6 +333,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
   },
   async ({ path, recursive, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const results = scanSecrets(path, recursive, format);
     // Record secret findings
     let secretCount = 0;
@@ -348,6 +392,10 @@ server.tool(
     mode: z.enum(["full", "executive"]).default("full").describe("Report mode: full (detailed) or executive (C-level summary)"),
   },
   async ({ path, framework, format, mode }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const rules = getRules();
     const results = complianceReport(path, framework, format, rules, mode);
     return { content: [{ type: "text", text: results }] };
@@ -362,6 +410,10 @@ server.tool(
     path: z.string().describe("Directory to scan"),
   },
   async ({ path }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const rules = getRules();
     const results = exportSarif(path, rules);
     return { content: [{ type: "text", text: results }] };
@@ -448,6 +500,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const results = auditConfig(path, format);
     return { content: [{ type: "text", text: results }] };
   }
@@ -462,6 +518,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const results = generatePolicy(path, format);
     return { content: [{ type: "text", text: results }] };
   }
@@ -473,12 +533,19 @@ server.tool(
   "Review a pull request for security issues. Scans only changed lines (diff-only mode) and produces output for GitHub Check Runs, PR comments, or inline annotations. Supports severity gating to block PRs.",
   {
     path: z.string().default(".").describe("Repository root path"),
-    base: z.string().default("main").describe("Base branch to diff against"),
+    base: z.string().regex(/^[A-Za-z0-9._/~^@{}+-]+$/, "Invalid base ref").default("main").describe("Base branch to diff against"),
     format: z.enum(["markdown", "json", "annotations"]).default("markdown").describe("Output: markdown (PR comment), json (structured), annotations (GitHub Check Runs)"),
     diff_only: z.boolean().default(true).describe("Only report findings in changed lines (true) or all findings in changed files (false)"),
     fail_on: z.enum(["critical", "high", "medium", "low", "none"]).default("high").describe("Block PR if findings at this severity or above exist"),
   },
   async ({ path, base, format, diff_only, fail_on }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
+    if (!isSafeGitRef(base) || base.startsWith("-")) {
+      return mcpPathFailure("Invalid base ref.");
+    }
     const rules = getRules();
     const results = reviewPr(path, base, format, diff_only, fail_on, rules);
     return { content: [{ type: "text", text: results }] };
@@ -495,6 +562,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path, max_commits, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const results = scanSecretsHistory(path, max_commits, format);
     return { content: [{ type: "text", text: results }] };
   }
@@ -509,6 +580,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const rules = getRules();
     const results = policyCheck(path, format, rules);
     return { content: [{ type: "text", text: results }] };
@@ -555,33 +630,12 @@ server.tool(
   async ({ path, files, format }) => {
     let analysisFiles = files;
     if (path) {
-      const { readdirSync, readFileSync, statSync } = await import("fs");
-      const { resolve: resolvePath } = await import("path");
-
-      const jsFiles: Array<{path: string; content: string}> = [];
+      await refreshMcpRoots();
+      const guarded = guardMcpPath(path);
+      if (!guarded.ok) return mcpPathFailure(guarded.error);
+      path = guarded.path;
       const skip = new Set(["node_modules", ".git", ".next", "build", "dist", ".turbo", "coverage"]);
-      function walk(d: string) {
-        if (jsFiles.length >= 500) return;
-        let entries: string[];
-        try { entries = readdirSync(d); } catch { return; }
-        for (const entry of entries) {
-          if (jsFiles.length >= 500) return;
-          if (skip.has(entry)) continue;
-          const full = resolvePath(d, entry);
-          let stat;
-          try { stat = statSync(full); } catch { continue; }
-          if (stat.isDirectory()) { walk(full); continue; }
-          if (!/\.(ts|tsx|js|jsx)$/.test(entry)) continue;
-          if (stat.size > 100_000) continue;
-          try {
-            const content = readFileSync(full, "utf-8");
-            const relPath = full.replace(resolvePath(path!) + "/", "");
-            jsFiles.push({ path: relPath, content });
-          } catch { /* skip unreadable */ }
-        }
-      }
-      walk(resolvePath(path!));
-      analysisFiles = jsFiles;
+      analysisFiles = walkJsFiles(path, { maxFiles: 500, skipDirs: skip, extensions: /\.(ts|tsx|js|jsx)$/ });
     }
     const { crossFileFindings, perFileFindings } = analyzeCrossFileTaint(analysisFiles);
     const total = crossFileFindings.length + Array.from(perFileFindings.values()).reduce((sum, f) => sum + f.length, 0);
@@ -635,6 +689,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path, format }) => {
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    path = guarded.path;
     const results = repoSecurityPosture(path, format);
     return { content: [{ type: "text", text: results }] };
   }
@@ -666,12 +724,16 @@ server.tool(
     format: z.enum(["markdown", "json", "agent"]).default("json").describe("Output format. 'agent' = machine-actionable guardvibe.agent.v1 (exact edits + confidence + verify)"),
   },
   async ({ file_path, format }) => {
-    const { readFileSync, existsSync } = await import("fs");
-    const { resolve, extname, basename, dirname } = await import("path");
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(file_path);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
 
-    const resolved = resolve(file_path);
+    const { readFileSync, existsSync } = await import("fs");
+    const { extname, basename, dirname } = await import("path");
+
+    const resolved = guarded.path;
     if (!existsSync(resolved)) {
-      return { content: [{ type: "text", text: JSON.stringify({ error: `File not found: ${resolved}` }) }] };
+      return { content: [{ type: "text", text: JSON.stringify({ error: "File not found." }) }] };
     }
 
     const content = readFileSync(resolved, "utf-8");
@@ -722,7 +784,7 @@ server.tool(
   "Scan only files that have changed since a given git ref (branch, commit, or HEAD~N). Ideal for PR checks, pre-push hooks, and incremental CI. Diff-aware by default: returns only findings on newly-added lines (set diff_aware:false for whole changed files).",
   {
     path: z.string().default(".").describe("Repository root path"),
-    base: z.string().default("HEAD~1").describe("Git ref to diff against (e.g. 'main', 'HEAD~3', commit SHA)"),
+    base: z.string().regex(/^[A-Za-z0-9._/~^@{}+-]+$/, "Invalid base ref").default("HEAD~1").describe("Git ref to diff against (e.g. 'main', 'HEAD~3', commit SHA)"),
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
     diff_aware: z.boolean().default(true).describe("Report only newly-introduced findings on added lines (true, default) vs. all findings in changed files (false)"),
   },
@@ -733,17 +795,23 @@ server.tool(
     const { EXTENSION_MAP, CONFIG_FILE_MAP } = await import("./utils/constants.js");
     const { getAddedLinesForDiff, filterToAddedLines, resolveGitBase } = await import("./tools/diff-aware.js");
 
-    const root = resolve(repoPath);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(repoPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const root = guarded.path;
+    if (!isSafeGitRef(base)) {
+      return { content: [{ type: "text", text: format === "json" ? JSON.stringify({ error: "Invalid base ref." }) : "Error: Invalid base ref." }] };
+    }
     // Resolve the base: fall back from the default ref (origin/HEAD → main → master →
     // HEAD~1 → HEAD) so single-commit / master-named repos work; precise error otherwise.
     const resolution = resolveGitBase(root, base, { strict: false });
     if (!resolution.ok) {
       return { content: [{ type: "text", text: format === "json" ? JSON.stringify({ error: resolution.error }) : `Error: ${resolution.error}` }] };
     }
-    const effectiveBase = resolution.base!;
+    const effectiveBase = resolveGitCommit(root, resolution.base!) ?? resolution.base!;
     let changedFiles: string[];
     try {
-      const output = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", effectiveBase], { cwd: root, encoding: "utf-8" });
+      const output = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "--end-of-options", effectiveBase], { cwd: root, encoding: "utf-8" });
       changedFiles = output.trim().split("\n").filter(Boolean);
     } catch {
       return { content: [{ type: "text", text: format === "json" ? JSON.stringify({ error: `git diff against ${effectiveBase} failed` }) : `Error: git diff against ${effectiveBase} failed.` }] };
@@ -828,8 +896,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path: projectPath, period, format }) => {
-    const { resolve: resolvePath } = await import("path");
-    const root = resolvePath(projectPath);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const root = guarded.path;
     const results = securityStats(root, period, format);
     return { content: [{ type: "text", text: results }] };
   }
@@ -844,8 +914,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path: projectPath, format }) => {
-    const { resolve: resolvePath } = await import("path");
-    const root = resolvePath(projectPath);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const root = guarded.path;
     const result = auditMcpConfig(root);
     const output = formatHostFindings(result.findings, result.scannedFiles, result.skippedFiles, format, "MCP Configuration Audit");
     return { content: [{ type: "text", text: redactSecrets(output) }] };
@@ -862,8 +934,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   async ({ path: projectPath, scope, format }) => {
-    const { resolve: resolvePath } = await import("path");
-    const root = resolvePath(projectPath);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const root = guarded.path;
     const result = scanHostConfig(root, scope);
     const output = formatHostFindings(result.findings, result.scannedFiles, result.skippedFiles, format, "Host Environment Security Scan");
     return { content: [{ type: "text", text: redactSecrets(output) }] };
@@ -880,7 +954,10 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable)"),
   },
   async ({ path: projectPath, scope, format }) => {
-    const result = doctor(projectPath, scope, format);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const result = doctor(guarded.path, scope, format);
     return { content: [{ type: "text", text: result }] };
   }
 );
@@ -1059,32 +1136,12 @@ server.tool(
   },
   async ({ path, files, middleware, format }) => {
     if (path) {
-      const { readdirSync, readFileSync, statSync } = await import("fs");
-      const { resolve: resolvePath } = await import("path");
-
-      const jsFiles: Array<{path: string; content: string}> = [];
+      await refreshMcpRoots();
+      const guarded = guardMcpPath(path);
+      if (!guarded.ok) return mcpPathFailure(guarded.error);
+      path = guarded.path;
       const skip = new Set(["node_modules", ".git", ".next", "build", "dist", ".turbo", "coverage"]);
-      function walk(d: string) {
-        if (jsFiles.length >= 500) return;
-        let entries: string[];
-        try { entries = readdirSync(d); } catch { return; }
-        for (const entry of entries) {
-          if (jsFiles.length >= 500) return;
-          if (skip.has(entry)) continue;
-          const full = resolvePath(d, entry);
-          let stat;
-          try { stat = statSync(full); } catch { continue; }
-          if (stat.isDirectory()) { walk(full); continue; }
-          if (!/\.(ts|tsx|js|jsx)$/.test(entry)) continue;
-          if (stat.size > 100_000) continue;
-          try {
-            const content = readFileSync(full, "utf-8");
-            const relPath = full.replace(resolvePath(path!) + "/", "");
-            jsFiles.push({ path: relPath, content });
-          } catch { /* skip unreadable */ }
-        }
-      }
-      walk(resolvePath(path!));
+      const jsFiles = walkJsFiles(path, { maxFiles: 500, skipDirs: skip, extensions: /\.(ts|tsx|js|jsx)$/ });
 
       const routeFiles = jsFiles.filter(f => /\/(route|page)\.(ts|tsx|js|jsx)$/.test(f.path));
       const layoutFiles = jsFiles.filter(f => /\/layout\.(ts|tsx|js|jsx)$/.test(f.path));
@@ -1147,7 +1204,10 @@ server.tool(
     skipSecrets: z.boolean().default(false).describe("Skip secret scanning"),
   },
   async ({ path: projectPath, format, skipDeps, skipSecrets }) => {
-    const result = await runFullAudit(projectPath, { skipDeps, skipSecrets });
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const result = await runFullAudit(guarded.path, { skipDeps, skipSecrets });
     const output = formatAuditResult(result, format);
     return { content: [{ type: "text", text: output }] };
   }
@@ -1162,8 +1222,11 @@ server.tool(
     format: z.enum(["markdown", "json"]).default("json").describe("Output format: json for agents (recommended), markdown for humans"),
   },
   async ({ path: projectPath, format }) => {
-    const auditResult = await runFullAudit(projectPath);
-    const plan = generateRemediationPlan(auditResult, projectPath);
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    const auditResult = await runFullAudit(guarded.path);
+    const plan = generateRemediationPlan(auditResult, guarded.path);
     const output = formatRemediationPlan(plan, format);
     return { content: [{ type: "text", text: output }] };
   }
@@ -1181,6 +1244,10 @@ server.tool(
   async ({ path: projectPath, format, before_hash }) => {
     // Run "before" audit to establish baseline, then "after" to compare
     // In practice, the AI should pass the before results, but we re-run for accuracy
+    await refreshMcpRoots();
+    const guarded = guardMcpPath(projectPath);
+    if (!guarded.ok) return mcpPathFailure(guarded.error);
+    projectPath = guarded.path;
     const beforeResult = await runFullAudit(projectPath);
 
     // Build verification from current state
@@ -1295,7 +1362,8 @@ async function main() {
   const { checkForUpdate } = await import("./utils/update-check.js");
   checkForUpdate(pkg.version);
 
-  // Load plugins
+  // Load plugins only after explicit opt-in. Repo-local config and convention
+  // packages are never imported automatically.
   const config = loadConfig(process.cwd());
   const plugins = await discoverPlugins(process.cwd(), config.plugins);
 
@@ -1311,6 +1379,10 @@ async function main() {
 
   // Register plugin tools
   for (const tool of plugins.tools) {
+    if (BUILTIN_TOOL_NAME_SET.has(tool.name)) {
+      console.error(`[guardvibe] Skipping plugin tool "${tool.name}": collides with a built-in tool`);
+      continue;
+    }
     server.tool(
       tool.name,
       tool.description,
@@ -1332,6 +1404,7 @@ async function main() {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  await refreshMcpRoots();
   console.error("GuardVibe Security MCP server running on stdio");
 }
 

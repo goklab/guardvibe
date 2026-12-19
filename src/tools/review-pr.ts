@@ -3,6 +3,7 @@ import { extname, basename } from "path";
 import { analyzeCode } from "./check-code.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { EXTENSION_MAP, CONFIG_FILE_MAP } from "../utils/constants.js";
+import { isSafeGitRef, resolveGitBase, resolveGitCommit } from "./diff-aware.js";
 
 interface DiffHunk {
   startLine: number;
@@ -38,12 +39,12 @@ function execGit(args: string[], cwd: string): string {
 }
 
 function getChangedFiles(cwd: string, base: string): string[] {
-  const output = execGit(["diff", "--name-only", base], cwd);
+  const output = execGit(["diff", "--name-only", "--end-of-options", base], cwd);
   return output.trim().split("\n").filter(Boolean);
 }
 
 function getDiffHunks(cwd: string, base: string, file: string): DiffHunk[] {
-  const output = execGit(["diff", "-U0", base, "--", file], cwd);
+  const output = execGit(["diff", "-U0", "--end-of-options", base, "--", file], cwd);
   const hunks: DiffHunk[] = [];
   const hunkPattern = /@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@/g;
   let match;
@@ -117,7 +118,28 @@ export function reviewPr(
   failOn: "critical" | "high" | "medium" | "low" | "none" = "high",
   rules?: SecurityRule[]
 ): string {
-  const changedFiles = getChangedFiles(cwd, base);
+  if (!isSafeGitRef(base)) {
+    if (format === "json") return JSON.stringify({ error: "Invalid base ref.", summary: { total: 0, files: 0 }, findings: [] });
+    if (format === "annotations") return JSON.stringify([]);
+    return "# GuardVibe PR Review\n\nInvalid base ref.";
+  }
+
+  const resolution = resolveGitBase(cwd, base, { strict: true });
+  if (!resolution.ok || !resolution.base) {
+    const message = resolution.error ?? "Unable to resolve base ref.";
+    if (format === "json") return JSON.stringify({ error: message, summary: { total: 0, files: 0 }, findings: [] });
+    if (format === "annotations") return JSON.stringify([]);
+    return `# GuardVibe PR Review\n\n${message}`;
+  }
+
+  const resolvedBase = resolveGitCommit(cwd, resolution.base);
+  if (!resolvedBase) {
+    if (format === "json") return JSON.stringify({ error: "Unable to resolve base ref.", summary: { total: 0, files: 0 }, findings: [] });
+    if (format === "annotations") return JSON.stringify([]);
+    return "# GuardVibe PR Review\n\nUnable to resolve base ref.";
+  }
+
+  const changedFiles = getChangedFiles(cwd, resolvedBase);
   if (changedFiles.length === 0) {
     if (format === "json") return JSON.stringify({ summary: { total: 0, files: 0 }, findings: [] });
     if (format === "annotations") return JSON.stringify([]);
@@ -135,7 +157,7 @@ export function reviewPr(
     if (!content) continue;
 
     scannedFiles.push(file);
-    const hunks = getDiffHunks(cwd, base, file);
+    const hunks = getDiffHunks(cwd, resolvedBase, file);
     const findings = analyzeCode(content, language, undefined, file, cwd, rules);
 
     for (const f of findings) {

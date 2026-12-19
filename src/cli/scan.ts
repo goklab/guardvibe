@@ -119,7 +119,7 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
 
   let changedFiles: string[];
   try {
-    const output = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", base], { cwd: root, encoding: "utf-8" });
+    const output = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "--end-of-options", base], { cwd: root, encoding: "utf-8" });
     changedFiles = output.trim().split("\n").filter(Boolean);
   } catch {
     console.error(`  [ERR] git diff against "${base}" failed.`);

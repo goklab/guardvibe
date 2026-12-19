@@ -117,7 +117,7 @@ const plugin: GuardVibePlugin = {
 export default plugin;
 ```
 
-Plugins can also export custom `tools` (implementing `GuardVibeTool`). Name your package `guardvibe-rules-<name>` for automatic discovery.
+Plugins can also export custom `tools` (implementing `GuardVibeTool`). Name your package `guardvibe-rules-<name>` and start GuardVibe with `GUARDVIBE_ALLOW_PLUGINS=1` to load it.
 
 ## Pull Request Guidelines
 

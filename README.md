@@ -396,7 +396,7 @@ Extend GuardVibe with custom or community rule packs.
 npm install guardvibe-rules-awesome
 ```
 
-Plugins matching `guardvibe-rules-*`, `@guardvibe/rules-*`, or `@guardvibe-pro/rules-*` are discovered automatically.
+Plugin loading is opt-in. Set `GUARDVIBE_ALLOW_PLUGINS=1` before starting GuardVibe; packages matching `guardvibe-rules-*`, `@guardvibe/rules-*`, or `@guardvibe-pro/rules-*` are not imported automatically.
 
 ### Writing a Plugin
 
@@ -446,11 +446,11 @@ export default plugin;
 
 ### Loading Plugins
 
-Plugins are loaded from three sources:
+Plugins load only when `GUARDVIBE_ALLOW_PLUGINS=1` is set. After that opt-in, GuardVibe can load:
 
-1. **Auto-discovery:** Any installed npm package matching `guardvibe-rules-*` or `@guardvibe/rules-*`
+1. **Convention packages:** Installed npm packages matching `guardvibe-rules-*` or `@guardvibe/rules-*`
 2. **Config-specified:** Packages listed in `.guardviberc` `plugins` array
-3. **Local paths:** Relative paths in `.guardviberc` `plugins` array
+3. **Local paths:** Relative paths in `.guardviberc` `plugins` array that resolve inside the project
 
 ```json
 // .guardviberc

@@ -3,8 +3,9 @@
  * compliance-report, policy-check, and generate-policy tools.
  */
 
-import { readdirSync } from "fs";
-import { join, extname } from "path";
+import { lstatSync, readdirSync } from "fs";
+import { join, extname, resolve } from "path";
+import { isPathInside } from "./safe-path.js";
 import { EXTENSION_MAP, CONFIG_FILE_MAP, isExcludedFilename } from "./constants.js";
 
 /**
@@ -24,6 +25,14 @@ export function walkDirectory(
   results: string[],
   unsupportedResults?: string[]
 ): void {
+  const walkRoot = resolve(dir);
+  try {
+    const rootStat = lstatSync(walkRoot);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return;
+  } catch {
+    return;
+  }
+
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -35,9 +44,18 @@ export function walkDirectory(
     if (excludes.has(entry.name)) continue;
     const fullPath = join(dir, entry.name);
 
-    if (entry.isDirectory() && recursive) {
+    let stat;
+    try {
+      stat = lstatSync(fullPath);
+    } catch {
+      continue;
+    }
+    if (stat.isSymbolicLink()) continue;
+    if (!isPathInside(resolve(fullPath), walkRoot) && resolve(fullPath) !== walkRoot) continue;
+
+    if (stat.isDirectory() && recursive) {
       walkDirectory(fullPath, recursive, excludes, results, unsupportedResults);
-    } else if (entry.isFile()) {
+    } else if (stat.isFile()) {
       if (isExcludedFilename(entry.name)) continue;
       const ext = extname(entry.name).toLowerCase();
       let matched = false;
