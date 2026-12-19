@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { scanDirectory } from "./scan-directory.js";
 import { scanSecrets } from "./scan-secrets.js";
 import { scanDependencies } from "./scan-dependencies.js";
@@ -21,6 +21,8 @@ import { detectHallucinatedOffline } from "./scan-hallucinated.js";
 import { getRules } from "../utils/rule-registry.js";
 import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
+import { walkJsFiles } from "../utils/safe-walk.js";
+import { detectConfigDrift } from "../utils/config.js";
 
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
@@ -164,7 +166,6 @@ function parseSectionCounts(parsed: any): { findings: number; critical: number; 
 }
 
 function collectJsFiles(dir: string, maxFiles = 200): Array<{ path: string; content: string }> {
-  const files: Array<{ path: string; content: string }> = [];
   const config = loadConfig(resolve(dir));
   const skip = new Set([
     "node_modules", ".git", ".next", ".vercel", ".output", ".astro", ".svelte-kit",
@@ -172,31 +173,12 @@ function collectJsFiles(dir: string, maxFiles = 200): Array<{ path: string; cont
     ...config.scan.exclude,
   ]);
   // `maxFiles = Infinity` is the contract for full mode (CLI --full flag): scan everything.
-
-  function walk(d: string) {
-    if (files.length >= maxFiles) return;
-    let entries: string[];
-    try { entries = readdirSync(d); } catch { return; }
-    for (const entry of entries) {
-      if (files.length >= maxFiles) return;
-      if (skip.has(entry)) continue;
-      const full = resolve(d, entry);
-      let stat;
-      try { stat = statSync(full); } catch { continue; }
-      if (stat.isDirectory()) { walk(full); continue; }
-      if (!/\.(ts|tsx|js|jsx|mts|cts)$/.test(entry)) continue;
-      if (isExcludedFilename(entry)) continue;
-      if (stat.size > 100_000) continue;
-      try {
-        const content = readFileSync(full, "utf-8");
-        const relPath = full.replace(resolve(dir) + "/", "");
-        files.push({ path: relPath, content });
-      } catch { /* skip unreadable */ }
-    }
-  }
-
-  walk(resolve(dir));
-  return files;
+  return walkJsFiles(dir, {
+    maxFiles,
+    maxFileSize: 100_000,
+    skipDirs: skip,
+    extensions: /\.(ts|tsx|js|jsx|mts|cts)$/,
+  }).filter((file) => !isExcludedFilename(file.path.split("/").pop() ?? file.path));
 }
 
 /**
@@ -404,6 +386,21 @@ export async function runFullAudit(
         description: (f.description ?? "") as string,
         fix: (f.fix ?? "") as string,
       }));
+      const drift = detectConfigDrift(projectRoot);
+      if (drift.changed) {
+        configFindings.push({
+          ruleId: "CONFIG:GUARDVIBERC_DRIFT",
+          severity: "high",
+          file: ".guardviberc",
+          line: 0,
+          name: "Working-tree .guardviberc differs from the CI base branch",
+          description: `CI used the ${drift.baseRef ?? "base"} config so a pull request cannot silence findings by editing .guardviberc.`,
+          fix: "Review the .guardviberc change separately; do not rely on pull-request config to disable rules in CI.",
+        });
+        counts.findings += 1;
+        counts.high += 1;
+        allFindings.push({ ruleId: "CONFIG:GUARDVIBERC_DRIFT", severity: "high", file: ".guardviberc", line: 0 });
+      }
       sections.push({ name: "config", status: "ok", ...counts, details: counts.findings === 0 ? "Config secure" : `${counts.findings} config issue(s)`, sectionFindings: configFindings });
       for (const f of rawIssues) {
         const file = Array.isArray(f.files) && f.files.length > 0 ? f.files[0] : (f.file ?? "");

@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Plugin loading is opt-in via `GUARDVIBE_ALLOW_PLUGINS=1`. Repo-local config and `guardvibe-rules-*` packages are not imported automatically. Config lookup stops at the repository root or `$HOME`. Plugin paths are resolved and confined to the project, and plugin tools cannot override built-in tool names.
+- `review_pr` validates the `base` ref, resolves it to a commit, and passes `--end-of-options` to git.
+- MCP file tools reject paths outside the working directory / MCP roots. Directory walkers use `lstat` and skip symlinks.
+- Secret findings use a shared redactor that keeps a short prefix, the last four characters, and the length.
+- Untracked files that are not gitignored are reported as `untracked-unignored` instead of protected.
+- CI-safe config mode reads `.guardviberc` from the base branch and reports working-tree drift.
+- Plugin rules must use global regular expressions, and scanners advance past zero-length matches.
+
 ## [3.95.0] - 2026-12-13
 
 ### Added — 3 rules from daily intel: vite + vite-plus, @wbce-d9/api + @wbce-d9/directus9, middleware-if-unless (733 → 736 rules)
