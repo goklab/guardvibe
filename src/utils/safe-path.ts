@@ -104,6 +104,20 @@ export function resolveSafePath(inputPath: string, roots: string[] = allowedRoot
   return { ok: true, path: resolved };
 }
 
+/**
+ * Like `resolveSafePath`, but also require a regular file. Symlinks are
+ * rejected so a repository cannot redirect a read outside the sandbox.
+ */
+export function resolveSafeRegularFile(inputPath: string, roots: string[] = allowedRoots): SafePathResult {
+  const result = resolveSafePath(inputPath, roots);
+  if (!result.ok || !result.path) return result;
+  const stat = lstatOrNull(result.path);
+  if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
+    return { ok: false, error: "Path is not a readable file inside the allowed project roots." };
+  }
+  return result;
+}
+
 export function mcpPathError(inputPath: string): string | null {
   const result = resolveSafePath(inputPath);
   return result.ok ? null : (result.error ?? "Path is outside the allowed project roots.");

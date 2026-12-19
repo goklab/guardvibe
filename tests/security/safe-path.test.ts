@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { resetAllowedRoots, resolveSafePath, setAllowedRoots } from "../../src/utils/safe-path.js";
+import { resetAllowedRoots, resolveSafePath, resolveSafeRegularFile, setAllowedRoots } from "../../src/utils/safe-path.js";
 import { walkDirectory } from "../../src/utils/walk-directory.js";
 import { walkJsFiles } from "../../src/utils/safe-walk.js";
 
@@ -50,6 +50,21 @@ describe("safe path boundaries", () => {
     setAllowedRoots([root]);
     const result = resolveSafePath(join(root, "alias.ts"));
     assert.equal(result.ok, false);
+  });
+
+  it("rejects symlink files even when the target stays inside the root", () => {
+    const root = tempDir("gv-regular-");
+    writeFileSync(join(root, "app.ts"), "export const x = 1;\n");
+    symlinkSync(join(root, "app.ts"), join(root, "alias.ts"));
+    setAllowedRoots([root]);
+    assert.equal(resolveSafeRegularFile(join(root, "app.ts")).ok, true);
+    const linked = resolveSafeRegularFile(join(root, "alias.ts"));
+    assert.equal(linked.ok, false);
+    assert.match(linked.error ?? "", /not a readable file/);
+    const outside = resolveSafeRegularFile(join(tmpdir(), "gv-outside-regular.ts"));
+    assert.equal(outside.ok, false);
+    const missing = resolveSafeRegularFile(join(root, "missing.ts"));
+    assert.equal(missing.ok, false);
   });
 
   it("walkDirectory skips symlink directories that escape the tree", () => {
