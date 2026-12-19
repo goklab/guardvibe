@@ -52,7 +52,7 @@ import { analyzeAuthCoverage, findMiddlewareFile, formatAuthCoverage } from "./t
 import { buildDeepScanPrompt, parseDeepScanResult, formatDeepScanFindings, callLLM } from "./tools/deep-scan.js";
 import { runFullAudit, formatAuditResult } from "./tools/full-audit.js";
 import { generateRemediationPlan, formatRemediationPlan } from "./tools/remediation-plan.js";
-import { resolveSafePath, setAllowedRoots, rootsFromFileUris } from "./utils/safe-path.js";
+import { resolveSafePath, resolveSafeRegularFile, setAllowedRoots, rootsFromFileUris } from "./utils/safe-path.js";
 import { walkJsFiles } from "./utils/safe-walk.js";
 import { BUILTIN_TOOL_NAME_SET } from "./server/builtin-tools.js";
 import { isSafeGitRef, resolveGitCommit } from "./tools/diff-aware.js";
@@ -242,6 +242,11 @@ server.tool(
     const guarded = guardMcpPath(path);
     if (!guarded.ok) return mcpPathFailure(guarded.error);
     path = guarded.path;
+    if (baseline) {
+      const guardedBaseline = guardMcpPath(baseline);
+      if (!guardedBaseline.ok) return mcpPathFailure(guardedBaseline.error);
+      baseline = guardedBaseline.path;
+    }
     const rules = getRules();
     const results = scanDirectory(path, recursive, exclude, format, rules, baseline);
     // Record stats from scan_directory results
@@ -735,8 +740,12 @@ server.tool(
     if (!existsSync(resolved)) {
       return { content: [{ type: "text", text: JSON.stringify({ error: "File not found." }) }] };
     }
+    const regular = resolveSafeRegularFile(resolved);
+    if (!regular.ok || !regular.path) {
+      return mcpPathFailure(regular.error ?? "Path is not a readable file inside the allowed project roots.");
+    }
 
-    const content = readFileSync(resolved, "utf-8");
+    const content = readFileSync(regular.path, "utf-8");
     const ext = extname(resolved).toLowerCase();
     const { EXTENSION_MAP, CONFIG_FILE_MAP } = await import("./utils/constants.js");
 
@@ -790,7 +799,7 @@ server.tool(
   },
   async ({ path: repoPath, base, format, diff_aware }) => {
     const { execFileSync } = await import("child_process");
-    const { readFileSync, existsSync } = await import("fs");
+    const { readFileSync } = await import("fs");
     const { resolve, extname, basename } = await import("path");
     const { EXTENSION_MAP, CONFIG_FILE_MAP } = await import("./utils/constants.js");
     const { getAddedLinesForDiff, filterToAddedLines, resolveGitBase } = await import("./tools/diff-aware.js");
@@ -830,7 +839,8 @@ server.tool(
 
     for (const relPath of changedFiles) {
       const fullPath = resolve(root, relPath);
-      if (!existsSync(fullPath)) continue;
+      const fileGuard = resolveSafeRegularFile(fullPath);
+      if (!fileGuard.ok || !fileGuard.path) continue;
 
       const ext = extname(relPath).toLowerCase();
       let language = EXTENSION_MAP[ext];
@@ -839,7 +849,7 @@ server.tool(
       if (!language) continue;
 
       try {
-        const content = readFileSync(fullPath, "utf-8");
+        const content = readFileSync(fileGuard.path, "utf-8");
         let findings = analyzeFileSecurity(content, language, undefined, fullPath, root, rules);
         if (diff_aware) {
           const added = getAddedLinesForDiff(effectiveBase, relPath, root);
