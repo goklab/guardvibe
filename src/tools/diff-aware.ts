@@ -56,7 +56,10 @@ export function filterToAddedLines<T extends { line: number }>(findings: T[], ad
 
 function gitDiffAddedLines(args: string[], relPath: string, cwd: string): Set<number> {
   try {
-    const out = execFileSync("git", ["diff", "--no-color", "--unified=0", ...args, "--", relPath], {
+    const revisionArgs = args[0] === "--cached"
+      ? ["--cached"]
+      : ["--end-of-options", ...args];
+    const out = execFileSync("git", ["diff", "--no-color", "--unified=0", ...revisionArgs, "--", relPath], {
       cwd,
       encoding: "utf-8",
       maxBuffer: 32 * 1024 * 1024,
@@ -70,7 +73,9 @@ function gitDiffAddedLines(args: string[], relPath: string, cwd: string): Set<nu
 
 /** Lines added in `relPath` relative to a git base ref (branch/commit/HEAD~N). */
 export function getAddedLinesForDiff(base: string, relPath: string, cwd: string): Set<number> {
-  return gitDiffAddedLines([base], relPath, cwd);
+  const sha = resolveGitCommit(cwd, base);
+  if (!sha) return new Set();
+  return gitDiffAddedLines([sha], relPath, cwd);
 }
 
 /** Lines added in `relPath` in the staged (index) changes — for pre-commit gating. */
@@ -84,6 +89,21 @@ function gitTry(cwd: string, args: string[]): string | null {
   } catch {
     return null;
   }
+}
+
+const SAFE_GIT_REF = /^[A-Za-z0-9._/~^@{}+-]+$/;
+
+/** Reject option-like refs, control characters, and other unsafe git revision strings. */
+export function isSafeGitRef(ref: string): boolean {
+  if (typeof ref !== "string" || ref.length === 0 || ref.length > 256) return false;
+  if (ref.startsWith("-")) return false;
+  if (/[\0\r\n\t ]/.test(ref)) return false;
+  return SAFE_GIT_REF.test(ref);
+}
+
+export function resolveGitCommit(cwd: string, ref: string): string | null {
+  if (!isSafeGitRef(ref)) return null;
+  return gitTry(cwd, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
 }
 
 export interface BaseResolution {
@@ -106,10 +126,12 @@ export function resolveGitBase(cwd: string, requested?: string, opts: { strict?:
   if (gitTry(cwd, ["rev-parse", "--is-inside-work-tree"]) !== "true") {
     return { ok: false, error: "Not a git repository. Run `git init`, or pass a path inside a repo." };
   }
-  const refExists = (ref: string): boolean =>
-    gitTry(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]) !== null;
+  const refExists = (ref: string): boolean => resolveGitCommit(cwd, ref) !== null;
 
   if (requested) {
+    if (!isSafeGitRef(requested)) {
+      return { ok: false, error: "Invalid base ref." };
+    }
     if (refExists(requested)) return { ok: true, base: requested };
     if (opts.strict) return { ok: false, error: `Base ref "${requested}" not found in this repository.` };
   }

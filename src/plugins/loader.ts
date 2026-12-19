@@ -1,7 +1,9 @@
-import { readdirSync } from "fs";
-import { join, resolve, isAbsolute } from "path";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "fs";
+import { join, resolve, isAbsolute, relative, sep } from "path";
+import { pathToFileURL } from "url";
 import type { SecurityRule } from "../data/rules/types.js";
 import type { GuardVibePlugin, GuardVibeTool } from "./types.js";
+import { BUILTIN_TOOL_NAME_SET } from "../server/builtin-tools.js";
 
 interface ValidationResult {
   valid: boolean;
@@ -9,6 +11,8 @@ interface ValidationResult {
   tools: GuardVibeTool[];
   errors: string[];
 }
+
+const PACKAGE_NAME = /^(?:@[a-zA-Z0-9._-]+\/)?[a-zA-Z0-9._-]+$/;
 
 function isValidRule(rule: any): rule is SecurityRule {
   return (
@@ -19,6 +23,7 @@ function isValidRule(rule: any): rule is SecurityRule {
     typeof rule.severity === "string" &&
     typeof rule.description === "string" &&
     rule.pattern instanceof RegExp &&
+    rule.pattern.global === true &&
     Array.isArray(rule.languages) &&
     typeof rule.fix === "string"
   );
@@ -54,6 +59,10 @@ export function validatePlugin(raw: any): ValidationResult {
   if (Array.isArray(raw.tools)) {
     for (const tool of raw.tools) {
       if (tool && typeof tool.name === "string" && typeof tool.handler === "function") {
+        if (BUILTIN_TOOL_NAME_SET.has(tool.name)) {
+          errors.push(`Tool name collides with a built-in tool: ${tool.name}`);
+          continue;
+        }
         tools.push(tool);
       } else {
         errors.push(`Invalid tool skipped: ${tool?.name ?? "unknown"}`);
@@ -69,6 +78,23 @@ const PLUGIN_PATTERNS = [
   /^@guardvibe\/rules-/,
   /^@guardvibe-pro\/rules-/,
 ];
+
+export function pluginsEnabled(): boolean {
+  return process.env.GUARDVIBE_ALLOW_PLUGINS === "1";
+}
+
+function isInside(child: string, parent: string): boolean {
+  const rel = relative(parent, child);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+function realpathIfExists(target: string): string | null {
+  try {
+    return realpathSync(target);
+  } catch {
+    return null;
+  }
+}
 
 function findPluginPackages(nodeModulesDir: string): string[] {
   const found: string[] = [];
@@ -101,17 +127,81 @@ function findPluginPackages(nodeModulesDir: string): string[] {
   return found;
 }
 
+function resolveSafePluginPath(specifier: string, baseDir: string): string | null {
+  const projectRoot = realpathIfExists(baseDir) ?? resolve(baseDir);
+  const nodeModulesRoot = realpathIfExists(join(baseDir, "node_modules")) ?? resolve(baseDir, "node_modules");
+
+  if (specifier.includes("\0") || specifier.includes("..")) {
+    return null;
+  }
+
+  let candidate: string;
+  if (specifier.startsWith(".") || isAbsolute(specifier)) {
+    candidate = resolve(baseDir, specifier);
+  } else {
+    if (!PACKAGE_NAME.test(specifier) && !/^@[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(specifier)) {
+      return null;
+    }
+    candidate = join(baseDir, "node_modules", specifier);
+  }
+
+  if (!existsSync(candidate)) return null;
+
+  let realCandidate: string;
+  try {
+    const stat = lstatSync(candidate);
+    if (stat.isSymbolicLink()) {
+      realCandidate = realpathSync(candidate);
+    } else {
+      realCandidate = realpathSync(candidate);
+    }
+  } catch {
+    return null;
+  }
+
+  const insideProject = isInside(realCandidate, projectRoot);
+  const insideNodeModules = isInside(realCandidate, nodeModulesRoot);
+  if (!insideProject && !insideNodeModules) return null;
+
+  return resolvePluginEntry(realCandidate, projectRoot, nodeModulesRoot);
+}
+
+function resolvePluginEntry(realPath: string, projectRoot: string, nodeModulesRoot: string): string | null {
+  let entry = realPath;
+  try {
+    const stat = lstatSync(realPath);
+    if (stat.isDirectory()) {
+      let main = "index.js";
+      const pkgPath = join(realPath, "package.json");
+      if (existsSync(pkgPath)) {
+        try {
+          const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as { main?: unknown };
+          if (typeof pkg.main === "string" && pkg.main && !pkg.main.includes("..")) {
+            main = pkg.main;
+          }
+        } catch {
+          // Fall back to index.js when package.json cannot be parsed.
+        }
+      }
+      entry = realpathSync(resolve(realPath, main));
+    }
+  } catch {
+    return null;
+  }
+
+  if (!isInside(entry, projectRoot) && !isInside(entry, nodeModulesRoot)) return null;
+  return entry;
+}
+
 async function loadPluginModule(specifier: string, baseDir: string): Promise<GuardVibePlugin | null> {
   try {
-    let modulePath: string;
-
-    if (specifier.startsWith(".") || isAbsolute(specifier)) {
-      modulePath = resolve(baseDir, specifier);
-    } else {
-      modulePath = join(baseDir, "node_modules", specifier);
+    const modulePath = resolveSafePluginPath(specifier, baseDir);
+    if (!modulePath) {
+      console.error(`[guardvibe] Refusing to load plugin "${specifier}": path is outside the project or invalid`);
+      return null;
     }
 
-    const mod = await import(modulePath);
+    const mod = await import(pathToFileURL(modulePath).href);
     const plugin = mod.default ?? mod.plugin ?? mod;
 
     return plugin;
@@ -128,61 +218,58 @@ export interface LoadedPlugins {
   errors: string[];
 }
 
+async function ingestPlugin(
+  specifier: string,
+  baseDir: string,
+  result: LoadedPlugins,
+): Promise<void> {
+  const raw = await loadPluginModule(specifier, baseDir);
+  if (!raw) {
+    result.errors.push(`Failed to load: ${specifier}`);
+    return;
+  }
+
+  const validation = validatePlugin(raw);
+  if (!validation.valid) {
+    result.errors.push(`Invalid plugin ${specifier}: ${validation.errors.join(", ")}`);
+    return;
+  }
+
+  result.rules.push(...validation.rules);
+  result.tools.push(...validation.tools);
+  result.loaded.push(specifier);
+  if (validation.errors.length > 0) {
+    result.errors.push(...validation.errors.map(e => `${specifier}: ${e}`));
+  }
+}
+
 export async function discoverPlugins(baseDir: string, configPlugins: string[] = []): Promise<LoadedPlugins> {
   const result: LoadedPlugins = { rules: [], tools: [], loaded: [], errors: [] };
+
+  if (!pluginsEnabled()) {
+    if (configPlugins.length > 0) {
+      result.errors.push("Plugin loading is disabled. Set GUARDVIBE_ALLOW_PLUGINS=1 to opt in.");
+    }
+    return result;
+  }
+
   const seen = new Set<string>();
 
-  // 1. Convention-based discovery
+  // 1. Convention-based discovery (opt-in only)
   const nodeModulesDir = join(baseDir, "node_modules");
   const conventionPackages = findPluginPackages(nodeModulesDir);
 
   for (const pkgName of conventionPackages) {
     if (seen.has(pkgName)) continue;
     seen.add(pkgName);
-
-    const raw = await loadPluginModule(pkgName, baseDir);
-    if (!raw) {
-      result.errors.push(`Failed to load: ${pkgName}`);
-      continue;
-    }
-
-    const validation = validatePlugin(raw);
-    if (!validation.valid) {
-      result.errors.push(`Invalid plugin ${pkgName}: ${validation.errors.join(", ")}`);
-      continue;
-    }
-
-    result.rules.push(...validation.rules);
-    result.tools.push(...validation.tools);
-    result.loaded.push(pkgName);
-    if (validation.errors.length > 0) {
-      result.errors.push(...validation.errors.map(e => `${pkgName}: ${e}`));
-    }
+    await ingestPlugin(pkgName, baseDir, result);
   }
 
-  // 2. Config-based plugins
+  // 2. Config-based plugins (opt-in only; paths still validated)
   for (const specifier of configPlugins) {
-    if (seen.has(specifier)) continue;
+    if (typeof specifier !== "string" || seen.has(specifier)) continue;
     seen.add(specifier);
-
-    const raw = await loadPluginModule(specifier, baseDir);
-    if (!raw) {
-      result.errors.push(`Failed to load: ${specifier}`);
-      continue;
-    }
-
-    const validation = validatePlugin(raw);
-    if (!validation.valid) {
-      result.errors.push(`Invalid plugin ${specifier}: ${validation.errors.join(", ")}`);
-      continue;
-    }
-
-    result.rules.push(...validation.rules);
-    result.tools.push(...validation.tools);
-    result.loaded.push(specifier);
-    if (validation.errors.length > 0) {
-      result.errors.push(...validation.errors.map(e => `${specifier}: ${e}`));
-    }
+    await ingestPlugin(specifier, baseDir, result);
   }
 
   return result;

@@ -1,4 +1,4 @@
-import { describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "fs";
 import { join } from "path";
@@ -6,6 +6,17 @@ import { tmpdir } from "os";
 import { discoverPlugins } from "../../src/plugins/loader.js";
 
 describe("Plugin Integration", () => {
+  const previousAllow = process.env.GUARDVIBE_ALLOW_PLUGINS;
+
+  beforeEach(() => {
+    process.env.GUARDVIBE_ALLOW_PLUGINS = "1";
+  });
+
+  afterEach(() => {
+    if (previousAllow === undefined) delete process.env.GUARDVIBE_ALLOW_PLUGINS;
+    else process.env.GUARDVIBE_ALLOW_PLUGINS = previousAllow;
+  });
+
   it("discovers and loads a convention-named plugin from node_modules", async () => {
     const projectDir = mkdtempSync(join(tmpdir(), "gv-plugin-test-"));
     const pluginDir = join(projectDir, "node_modules", "guardvibe-rules-test");
