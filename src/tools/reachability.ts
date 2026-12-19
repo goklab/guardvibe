@@ -16,7 +16,7 @@
  *
  * This is import-level (package granularity), not call-graph/function level.
  */
-import { readdirSync, statSync, readFileSync } from "fs";
+import { readdirSync, lstatSync, readFileSync } from "fs";
 import { join, extname } from "path";
 
 const CODE_EXT = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
@@ -72,7 +72,8 @@ export function collectImportedPackages(root: string, opts: { maxFiles?: number 
       if (SKIP_DIR.has(e)) continue;
       const p = join(dir, e);
       let st;
-      try { st = statSync(p); } catch { continue; }
+      try { st = lstatSync(p); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
         walk(p);
       } else if (CODE_EXT.has(extname(e).toLowerCase()) && st.size < 1_000_000) {
