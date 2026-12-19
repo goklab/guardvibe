@@ -4,71 +4,178 @@ on:
   release:
     types: [published]
 
-# Minimal permissions + id-token for npm provenance (Sigstore)
-permissions:
-  contents: read
-  id-token: write
+# Least privilege: each job opts into only the permissions it needs.
+# id-token stays off verify so untrusted install/test code cannot mint OIDC tokens.
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
-          cache: npm
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Node 24 / npm 11 honors `npm pack --ignore-scripts`; npm 10 still runs `prepare`.
+          node-version: 24
+      - name: Version, tag, and main ancestry
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" == v* ]] || { echo "tag must start with v, got: $RELEASE_TAG" >&2; exit 1; }
+          VERSION="${RELEASE_TAG#v}"
+          [[ -n "$VERSION" ]] || { echo "tag is missing a version after the v prefix" >&2; exit 1; }
+
+          check_version() {
+            local label="$1"
+            local value="$2"
+            if [ "$value" != "$VERSION" ]; then
+              echo "version mismatch: $label is '$value', tag is '$VERSION'" >&2
+              exit 1
+            fi
+          }
+
+          check_version "package.json" "$(node -p "require('./package.json').version")"
+          check_version "package-lock.json" "$(node -p "require('./package-lock.json').version")"
+          check_version "package-lock.json packages['']" "$(node -p "require('./package-lock.json').packages[''].version")"
+          check_version "server.json" "$(node -p "JSON.parse(require('fs').readFileSync('server.json','utf8')).version")"
+          check_version "server.json packages[0]" "$(node -p "JSON.parse(require('fs').readFileSync('server.json','utf8')).packages[0].version")"
+          # gemini-extension.json exists and tests/meta/consistency.test.ts keeps it in sync with package.json.
+          check_version "gemini-extension.json" "$(node -p "JSON.parse(require('fs').readFileSync('gemini-extension.json','utf8')).version")"
+
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=moderate
+      # scripts/release-gate.mjs runs `npm test` via execSync with the default 1 MiB
+      # maxBuffer; the suite TAP output exceeds that and the gate fails even when
+      # tests pass. Keep the explicit build/lint/test steps used by the previous workflow.
       - run: npm run build
       - run: npm run lint
       - run: npm test
-
-      # Publish with provenance attestation (Sigstore)
-      # Cryptographically links npm package to this repo + commit
-      # Users can verify: npm audit signatures
-      # Idempotent: skip if this version is already on npm, so a transient
-      # MCP-registry failure below can be retried via `gh run rerun --failed`
-      # without tripping on a duplicate npm publish.
-      - name: Publish to npm (idempotent, with provenance)
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "guardvibe@$VERSION" version >/dev/null 2>&1; then
-            echo "guardvibe@$VERSION already on npm — skipping npm publish (registry-only retry)."
-          else
-            npm publish --provenance
-          fi
+      - name: Pack tested build
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      # npm now takes a minute or two to serve a freshly published version (and
-      # its automated review can hold a version for 30+ minutes), and
-      # the MCP Registry validates against npm — without this wait the registry
-      # step fails with "version ... was not found (status: 404)".
-      - name: Wait for npm to serve the new version
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
+          set -euo pipefail
+          npm pack --ignore-scripts
+          VERSION="${RELEASE_TAG#v}"
+          test -f "guardvibe-${VERSION}.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-tarball
+          path: guardvibe-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Node 24 ships npm >= 11.5.1, required for npm Trusted Publishing (OIDC).
+          # registry-url is omitted so setup-node does not write a placeholder NODE_AUTH_TOKEN.
+          node-version: 24
+      - name: Verify npm CLI supports Trusted Publishing
+        run: |
+          set -euo pipefail
+          NPM_VERSION="$(npm --version)"
+          echo "npm ${NPM_VERSION}"
+          node -e '
+            const current = process.argv[1].split(".").map(Number);
+            const minimum = [11, 5, 1];
+            for (let i = 0; i < minimum.length; i++) {
+              if ((current[i] || 0) > minimum[i]) process.exit(0);
+              if ((current[i] || 0) < minimum[i]) {
+                console.error(`npm ${process.argv[1]} is older than 11.5.1`);
+                process.exit(1);
+              }
+            }
+          ' "$NPM_VERSION"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: npm-tarball
+      - name: Publish tested tarball (idempotent, OIDC)
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#v}"
+          TARBALL="guardvibe-${VERSION}.tgz"
+          test -f "$TARBALL"
+          PACKED_NAME="$(tar -xOf "$TARBALL" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).name")"
+          PACKED_VERSION="$(tar -xOf "$TARBALL" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")"
+          if [ "$PACKED_NAME" != "guardvibe" ] || [ "$PACKED_VERSION" != "$VERSION" ]; then
+            echo "tarball identity mismatch: ${PACKED_NAME}@${PACKED_VERSION} != guardvibe@${VERSION}" >&2
+            exit 1
+          fi
+          if [ "$(npm view "guardvibe@${VERSION}" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "guardvibe@${VERSION} already on npm — skipping npm publish (registry-only retry)."
+            exit 0
+          fi
+          # Publish the artifact produced by verify. --ignore-scripts skips prepare/prepack.
+          # --provenance remains valid with Trusted Publishing; npm also generates provenance for OIDC publishes.
+          npm publish "./${TARBALL}" --provenance --access public --ignore-scripts
+
+  mcp-registry:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.39
+      MCP_PUBLISHER_SHA256: df2520b60945e54538e966cd5f62c35e0cfea254a6b460043adf6cda3582bd29
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Wait for npm to serve the new version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#v}"
           for i in $(seq 1 135); do
-            if npm view "guardvibe@$VERSION" version --prefer-online >/dev/null 2>&1; then
-              echo "guardvibe@$VERSION is available on npm."
+            if [ "$(npm view "guardvibe@${VERSION}" version --prefer-online 2>/dev/null)" = "$VERSION" ]; then
+              echo "guardvibe@${VERSION} is available on npm."
               exit 0
             fi
-            echo "Waiting for guardvibe@$VERSION on npm ($i/135)..."
+            echo "Waiting for guardvibe@${VERSION} on npm ($i/135)..."
             sleep 20
           done
-          echo "guardvibe@$VERSION not visible on npm after 45 minutes." >&2
+          echo "guardvibe@${VERSION} not visible on npm after 45 minutes." >&2
           exit 1
-
-      # Publish to official MCP Registry
-      - name: Install mcp-publisher
+      - name: Install mcp-publisher (pinned + checksum)
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          set -euo pipefail
+          ARCHIVE="mcp-publisher_linux_amd64.tar.gz"
+          curl -fsSLo "$ARCHIVE" "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${ARCHIVE}"
+          echo "${MCP_PUBLISHER_SHA256}  ${ARCHIVE}" | sha256sum -c -
+          tar xzf "$ARCHIVE" mcp-publisher
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
-      - name: Update server.json version
-        run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json > server.tmp && mv server.tmp server.json
+      # server.json version is committed and enforced in verify; do not mutate it here.
       - name: Publish to MCP Registry
         run: ./mcp-publisher publish
