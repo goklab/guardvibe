@@ -5,7 +5,16 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.96.0] - 2026-12-20
+
+### Added — 5 rules from daily intel: @convex-dev/auth, convex, tedious, node, parse-nested-form-data (736 → 741 rules)
+- **VG1386 — `@convex-dev/auth` phone sign-in account takeover (GHSA-v5f6-vr9p-5pr6, critical, CVSS 4.0 9.3) and password brute-force rate-limit bypass (GHSA-8294-qrgq-r2pw, critical, CVSS 4.0 9.3).** Closes the residual `0.0.98` window left after VG1350 and VG1380; fixed in `0.0.99`. Exact `0.0.98` and `^0.0.98` flagged; `~0.0.98` is not. 7 tests.
+- **VG1387 — `convex` CLI hardcoded local deployment secret enables cross-origin admin key derivation and code execution (GHSA-x7w9-v9f4-288p, high, CVSS 4.0 8.7).** Closes the residual `1.15.0–1.21.x` window left before VG1382; fixed in `1.41.0`. Exact `1.15.0–1.21.x` and `~1.15–~1.21` flagged; `^1` is not. 9 tests.
+- **VG1388 — `tedious` accepted unchecked server-sent `ENVCHANGE PACKET_SIZE` values, causing a synchronous infinite loop and heap exhaustion in `OutgoingMessageStream._write()` (CVE-2026-150442 / GHSA-2mw9-3rwf-qwcg, high, CVSS 4.0 8.2).** Affected `<= 20.4.0`, fixed in `20.4.1`. Every `0.x–19.x` spec, exact `20.0.0–20.4.0`, and `~20.0–~20.3` flagged; `^20` and `~20.4` are not. 9 tests.
+- **VG1389 — Node.js 26.x V8 `JSON.parse()` use-after-free in `JsonParser::ParseJsonValue()` corrupts process memory and enables remote code execution via malformed deeply nested JSON (CVE-2026-143945 / GHSA-x786-6gw9-p85p, critical, CVSS 3.0 9.8).** Affected `26.0.0–26.15.0`, fixed in `26.15.1`. Exact `26.0.0–26.15.0` and `~26.0–~26.14` flagged; `^26`, `~26.15` and open ranges are not. 10 tests.
+- **VG1390 — `parse-nested-form-data` event-loop denial of service via large array indices in form field names (CVE-2026-150447 / GHSA-27g4-8gfp-mm2j, high, CVSS 3.1 7.5).** Affected `1.0.0–1.0.x`, fixed in `1.1.0`. Exact `1.0.x` and `~1.0.x` flagged; `^1.0` is not. 7 tests.
+
+CVE version-pin rule count 361 → 366.
 
 ### Security
 - Plugin loading is opt-in via `GUARDVIBE_ALLOW_PLUGINS=1`. Repo-local config and `guardvibe-rules-*` packages are not imported automatically. Config lookup stops at the repository root or `$HOME`. Plugin paths are resolved and confined to the project, and plugin tools cannot override built-in tool names.
