@@ -5,6 +5,14 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.97.0] - 2026-12-21
+
+### Added — 2 rules from daily intel: network-ai, terriajs-server (741 → 743 rules)
+- **VG1391 — `network-ai` `APSAdapter` initialized with fail-open local signature verification that accepted any non-empty signature string when no custom `verifySignature` callback was supplied, enabling unauthenticated privilege escalation to `SHELL_EXEC` permission tokens (GHSA-3jf7-33vc-hgf4, high, CVSS 3.1 8.6).** Affected `<= 5.13.3`, fixed in `5.13.4`. Every `0.x–4.x` spec, exact `5.0.0–5.13.3`, and `~5.0–~5.12` flagged; `^5` and `~5.13` are not. 10 tests.
+- **VG1392 — `terriajs-server` `blacklistedAddresses` denylist omitted reserved IPv4/IPv6 ranges including CGNAT `100.64.0.0/10`, link-local `fe80::/10`, and IPv4-mapped IPv6 `::ffff:0:0/96`, enabling SSRF to non-global endpoints (CVE-2026-34583 / GHSA-r86g-382c-jjp2, high, CVSS 3.1 7.5).** Affected `< 5.0.0-alpha.2` (all `0.x–4.x` releases), fixed in `5.0.0-alpha.2` (stable `5.0.0`). Every `0.x–4.x` spec (`exact`, `~`, `^`) flagged; `5.0.0+` and open ranges are not. 9 tests.
+
+CVE version-pin rule count 366 → 368.
+
 ## [3.96.0] - 2026-12-20
 
 ### Added — 5 rules from daily intel: @convex-dev/auth, convex, tedious, node, parse-nested-form-data (736 → 741 rules)
