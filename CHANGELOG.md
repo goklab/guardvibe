@@ -5,6 +5,14 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.98.0] - 2026-12-22
+
+### Added — 2 rules from daily intel: probe-image-size, mysql2 (743 → 745 rules)
+- **VG1393 — `probe-image-size` EXIF orientation lookup followed ExifIFD (`0x8769`) and InteropIFD (`0xA005`) pointer entries without tracking visited offsets, letting a 9.6 KB JPEG block the Node.js event loop for ~23 seconds (CVE-2026-134164 / GHSA-gvwc-5hr5-44p8, high, CVSS 3.1 7.5).** Closes the residual `7.4.x` window above the earlier SVG DoS rule; fixed in `7.5.0`. Exact `7.4.x` and `~7.4.x` flagged; `^7.4` and open ranges are not. 10 tests.
+- **VG1394 — `mysql2` client-side escaping in `connection.query()` / `connection.escape()` / `SqlString.escape()` escaped single quotes with a backslash regardless of server SQL mode, enabling SQL injection under `NO_BACKSLASH_ESCAPES` even on parameterized queries (CVE-2026-139877 / GHSA-f763-mv98-7rv9, high, CVSS 3.1 7.4).** Closes the residual `3.22.0–3.24.x` window above the earlier auth-downgrade rule; fixed in `3.25.0`. Exact `3.22.0–3.24.x` and `~3.22–~3.24` flagged; `^3.22+` and open ranges are not. 11 tests.
+
+CVE version-pin rule count 368 → 370.
+
 ## [3.97.0] - 2026-12-21
 
 ### Added — 2 rules from daily intel: network-ai, terriajs-server (741 → 743 rules)
