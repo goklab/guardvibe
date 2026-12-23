@@ -83,7 +83,8 @@ describe("scan_secrets_history coverage", () => {
     assert.ok(result.includes("## Active Secrets (URGENT — still in codebase)"));
     assert.ok(result.includes("[CRITICAL] AWS Access Key"));
     assert.ok(result.includes("**File:** config.ts:"));
-    assert.ok(result.includes("**Match:** `AKIAIOSFODNN7EXAMPLE`"));
+    assert.ok(result.includes("**Match:** `AKI…MPLE (20 ch)`"));
+    assert.ok(!result.includes("AKIAIOSFODNN7EXAMPLE"));
     assert.ok(result.includes("**Introduced:**"));
     assert.ok(result.includes("**Fix:**"));
     assert.ok(!result.includes("## Removed Secrets"));
@@ -101,7 +102,8 @@ describe("scan_secrets_history coverage", () => {
     assert.ok(result.includes("Rotate all of these immediately"));
     assert.ok(result.includes("[CRITICAL] AWS Access Key"));
     assert.ok(result.includes("in `config.ts`"));
-    assert.ok(result.includes("Match: `AKIAIOSFODNN7EXAMPLE`"));
+    assert.ok(result.includes("Match: `AKI…MPLE (20 ch)`"));
+    assert.ok(!result.includes("AKIAIOSFODNN7EXAMPLE"));
     assert.ok(!result.includes("## Active Secrets"));
   });
 
