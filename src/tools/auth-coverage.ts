@@ -167,13 +167,97 @@ function unescapeMatcher(s: string): string {
   return s.replace(/\\\\/g, "\\");
 }
 
+const QUOTES = new Set(["'", '"', "`"]);
+
+function isQuote(ch: string | undefined): boolean {
+  return ch !== undefined && QUOTES.has(ch);
+}
+
+/** JS line terminators, which `.` does not match. */
+function isLineTerminator(ch: string | undefined): boolean {
+  return ch === "\n" || ch === "\r" || ch === "\u2028" || ch === "\u2029";
+}
+
+/**
+ * Linear-time equivalent of /(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/ (and of the
+ * `.`-based variant used for the string matcher form when `singleLine` is set).
+ * Finds the literal opening at `open` (s[open] is a quote) and returns the index
+ * of its closing quote, or -1 if the literal never closes.
+ *
+ * The regex prefers the `\\.` branch, so a backslash consumes the next
+ * character (including a quote) whenever that still lets the literal close. Only
+ * when no later closing quote exists does it fall back to letting a backslash be
+ * a plain character so that an escaped quote right after it can close the literal
+ * (e.g. `"\\"`). Same-quote characters therefore decide the result as follows:
+ *  - a quote preceded by an even backslash run closes the literal;
+ *  - a quote preceded by an odd run is escaped, but may close the literal if no
+ *    even-run quote of the same kind follows before the literal becomes impossible:
+ *    the lazy `*?` form takes the first such escaped quote, the greedy `*` form of
+ *    the string matcher takes the last one (`greedy`).
+ * Every character is visited a constant number of times.
+ */
+function findClosingQuote(s: string, open: number, singleLine: boolean, greedy = false): number {
+  const q = s[open];
+  let escapedCandidate = -1;
+  let i = open + 1;
+  while (i < s.length) {
+    const ch = s[i];
+    if (singleLine && isLineTerminator(ch)) return escapedCandidate;
+    if (ch === "\\") {
+      let j = i;
+      while (j < s.length && s[j] === "\\") j++;
+      const run = j - i;
+      if (j >= s.length) return escapedCandidate;
+      if (singleLine && isLineTerminator(s[j])) {
+        // `\\` + line terminator: the pair branch cannot take it, `.` stops there.
+        return escapedCandidate;
+      }
+      if (s[j] === q) {
+        if (run % 2 === 0) return j;
+        if (greedy || escapedCandidate === -1) escapedCandidate = j;
+        i = j + 1;
+        continue;
+      }
+      i = j + 1;
+      continue;
+    }
+    if (ch === q) return i;
+    i++;
+  }
+  return escapedCandidate;
+}
+
 /** Every quoted string literal inside a region (handles `]`, `,`, escapes within). */
 function extractStringLiterals(region: string): string[] {
   const out: string[] = [];
-  const re = /(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(region)) !== null) out.push(unescapeMatcher(m[2]));
+  let i = 0;
+  while (i < region.length) {
+    if (!isQuote(region[i])) { i++; continue; }
+    const close = findClosingQuote(region, i, false);
+    if (close === -1) { i++; continue; }
+    out.push(unescapeMatcher(region.slice(i + 1, close)));
+    i = close + 1;
+  }
   return out;
+}
+
+/** Leftmost /matcher\s*:\s*(quote)(...)\1/ match, like the former regex, in linear time. */
+function matchStringMatcher(s: string): string | null {
+  const isWs = (ch: string | undefined) => ch !== undefined && /\s/.test(ch);
+  let from = 0;
+  for (;;) {
+    const at = s.indexOf("matcher", from);
+    if (at === -1) return null;
+    from = at + 1;
+    let i = at + "matcher".length;
+    while (isWs(s[i])) i++;
+    if (s[i] !== ":") continue;
+    i++;
+    while (isWs(s[i])) i++;
+    if (!isQuote(s[i])) continue;
+    const close = findClosingQuote(s, i, true, true);
+    if (close !== -1) return unescapeMatcher(s.slice(i + 1, close));
+  }
 }
 
 export function parseMiddlewareMatchers(content: string): string[] {
@@ -192,8 +276,8 @@ export function parseMiddlewareMatchers(content: string): string[] {
   }
 
   // String form: matcher: "..."
-  const strM = /matcher\s*:\s*(["'`])((?:\\.|(?!\1).)*)\1/.exec(normalized);
-  if (strM) return [unescapeMatcher(strM[2])];
+  const strM = matchStringMatcher(normalized);
+  if (strM !== null) return [strM];
 
   return [];
 }
