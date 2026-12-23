@@ -8,7 +8,10 @@ import { parseMiddlewareMatchers, parseProtectedRouteMatchers } from "../../src/
 // The replacements must keep the old results and finish in linear time.
 
 const BS = "\\";
-const LIMIT_MS = 50;
+// c8 (V8 coverage) instruments every statement and slows these scans ~2-3x
+// (CI test (22): 200k chars took 94.7 ms), so the wall-clock budget is relaxed
+// only while coverage is collecting. A real O(2^n) ReDoS takes seconds here.
+const LIMIT_MS = process.env.NODE_V8_COVERAGE ? 300 : 50;
 
 function timed<T>(fn: () => T): { value: T; ms: number } {
   const t = performance.now();
