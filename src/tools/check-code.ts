@@ -907,6 +907,10 @@ export function analyzeCode(
 
     let match: RegExpExecArray | null;
     while ((match = rule.pattern.exec(code)) !== null) {
+      if (match[0] === "") {
+        rule.pattern.lastIndex++;
+        continue;
+      }
       const beforeMatch = code.substring(0, match.index);
       const lineNumber = beforeMatch.split("\n").length;
 

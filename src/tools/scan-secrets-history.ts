@@ -94,9 +94,14 @@ export function scanSecretsHistory(
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
 
-        // Check if this secret still exists at HEAD
+        // Check if this secret still exists at HEAD by re-scanning, because
+        // finding.match is redacted and is no longer a substring of the file.
         const headContent = getFileAtHead(cwd, file);
-        const stillPresent = headContent ? headContent.includes(f.match.replace("...", "")) : false;
+        const stillPresent = Boolean(
+          headContent && scanContent(headContent, file).some((headFinding) =>
+            headFinding.provider === f.provider && headFinding.match === f.match,
+          ),
+        );
 
         allFindings.push({
           ...f,

@@ -11,7 +11,7 @@
  * Usage: npm run gate   (run before every `git tag` / release)
  * Exit code 0 = safe to ship; non-zero = do not ship.
  */
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 
 const steps = [
   { name: "build", cmd: "npm run build" },
@@ -19,8 +19,24 @@ const steps = [
   { name: "test", cmd: "npm test" },
 ];
 
+const MAX_BUFFER = 64 * 1024 * 1024;
+
 function run(cmd) {
-  return execSync(cmd, { cwd: process.cwd(), encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
+  const result = spawnSync(cmd, {
+    cwd: process.cwd(),
+    encoding: "utf-8",
+    shell: true,
+    maxBuffer: MAX_BUFFER,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const err = new Error(`Command failed: ${cmd}`);
+    err.stdout = result.stdout ?? "";
+    err.stderr = result.stderr ?? "";
+    throw err;
+  }
+  return result.stdout ?? "";
 }
 
 const results = [];

@@ -1,10 +1,11 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "fs";
 import { basename, dirname, extname, join, relative, resolve } from "path";
 import { execFileSync } from "child_process";
 import { secretPatterns, calculateEntropy } from "../data/secret-patterns.js";
 import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
 import { isRuleDefinitionFile } from "./check-code.js";
+import { redactSecret, redactSecretAssignment } from "../utils/redact-secret.js";
 
 export interface SecretFinding {
   provider: string;
@@ -13,7 +14,7 @@ export interface SecretFinding {
   line: number;
   match: string;
   fix: string;
-  gitStatus?: "ignored" | "tracked" | "unknown";
+  gitStatus?: "ignored" | "tracked" | "untracked-unignored" | "unknown";
 }
 
 interface GitignoreEntry {
@@ -41,6 +42,10 @@ export function scanContent(content: string, filename: string): SecretFinding[] 
     sp.pattern.lastIndex = 0;
     let match;
     while ((match = sp.pattern.exec(content)) !== null) {
+      if (match[0] === "") {
+        sp.pattern.lastIndex++;
+        continue;
+      }
       const beforeMatch = content.substring(0, match.index);
       const lineNumber = beforeMatch.split("\n").length;
       findings.push({
@@ -48,7 +53,7 @@ export function scanContent(content: string, filename: string): SecretFinding[] 
         severity: sp.severity,
         file: filename,
         line: lineNumber,
-        match: match[0].substring(0, 40) + (match[0].length > 40 ? "..." : ""),
+        match: redactSecret(match[0]),
         fix: sp.fix,
       });
     }
@@ -70,7 +75,7 @@ export function scanContent(content: string, filename: string): SecretFinding[] 
             severity: "high",
             file: filename,
             line: i + 1,
-            match: line.substring(0, 40) + "...",
+            match: redactSecretAssignment(line),
             fix: "This looks like a secret (high entropy). Ensure this file is in .gitignore.",
           });
         }
@@ -98,6 +103,7 @@ function walkForSecrets(dir: string, recursive: boolean, results: string[], excl
       continue;
     }
 
+    if (entry.isSymbolicLink()) continue;
     if (!entry.isFile()) continue;
 
     const name = entry.name;
@@ -165,17 +171,20 @@ function isEnvCoveredByGitignore(envFile: string, gitignoreEntries: GitignoreEnt
  * Check if a file is ignored by git (in .gitignore) and not tracked.
  * Returns: "ignored" (safe), "tracked" (dangerous - committed secret), "unknown" (no git)
  */
-function getGitProtectionStatus(filePath: string, gitRoot: string | null): "ignored" | "tracked" | "unknown" {
+function getGitProtectionStatus(
+  filePath: string,
+  gitRoot: string | null,
+): "ignored" | "tracked" | "untracked-unignored" | "unknown" {
   if (!gitRoot) return "unknown";
   try {
     // git check-ignore returns 0 if ignored, 1 if not ignored
-    execFileSync("git", ["check-ignore", "-q", filePath], { cwd: gitRoot, stdio: "pipe" });
+    execFileSync("git", ["check-ignore", "-q", "--", filePath], { cwd: gitRoot, stdio: "pipe" });
     return "ignored";
   } catch {
     // Not ignored — check if it's actually tracked (committed)
     try {
-      const result = execFileSync("git", ["ls-files", filePath], { cwd: gitRoot, encoding: "utf-8" });
-      return result.trim().length > 0 ? "tracked" : "ignored"; // untracked + not ignored = safe-ish
+      const result = execFileSync("git", ["ls-files", "--", filePath], { cwd: gitRoot, encoding: "utf-8" });
+      return result.trim().length > 0 ? "tracked" : "untracked-unignored";
     } catch {
       return "unknown";
     }
@@ -188,8 +197,12 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
 
   let targetStat;
   try {
-    targetStat = statSync(targetPath);
+    targetStat = lstatSync(targetPath);
   } catch {
+    return `# GuardVibe Secret Scan Report\n\nError: Could not access path: ${path}`;
+  }
+
+  if (targetStat.isSymbolicLink()) {
     return `# GuardVibe Secret Scan Report\n\nError: Could not access path: ${path}`;
   }
 
@@ -208,7 +221,8 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
 
   for (const filePath of uniquePaths) {
     try {
-      const stat = statSync(filePath);
+      const stat = lstatSync(filePath);
+      if (stat.isSymbolicLink() || !stat.isFile()) continue;
       if (stat.size > config.scan.maxFileSize) continue;
       const content = readFileSync(filePath, "utf-8");
       allFindings.push(...scanContent(content, filePath));
@@ -219,7 +233,7 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
 
   // Enrich findings with git protection status
   const gitRoot = findGitRoot(scanRoot);
-  const gitStatusCache = new Map<string, "ignored" | "tracked" | "unknown">();
+  const gitStatusCache = new Map<string, "ignored" | "tracked" | "untracked-unignored" | "unknown">();
   for (const finding of allFindings) {
     let status = gitStatusCache.get(finding.file);
     if (status === undefined) {
@@ -233,6 +247,11 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
       if (finding.severity === "critical") finding.severity = "low";
       else if (finding.severity === "high") finding.severity = "low";
       finding.fix = `✅ Protected: this file is in .gitignore and not committed to git. ${finding.fix.replace(/Rotate.*?\.|acilen.*?\./i, "").trim()}`;
+    } else if (status === "untracked-unignored") {
+      if (finding.severity === "medium" || finding.severity === "low") {
+        finding.severity = "high";
+      }
+      finding.fix = `This file is untracked and not in .gitignore, so the next git add can commit the secret. ${finding.fix}`;
     }
   }
 
@@ -282,6 +301,7 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
     // Group findings by git status for clearer output
     const tracked = allFindings.filter(f => f.gitStatus === "tracked");
     const ignored = allFindings.filter(f => f.gitStatus === "ignored");
+    const untracked = allFindings.filter(f => f.gitStatus === "untracked-unignored");
     const unknown = allFindings.filter(f => f.gitStatus === "unknown");
 
     if (tracked.length > 0) {
@@ -313,11 +333,20 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
       lines.push("");
     }
 
-    // Show unknown-status findings same as exposed (no git protection confirmed)
-    const exposed = [...tracked, ...unknown];
-    if (exposed.length === 0 && tracked.length === 0) {
-      // Re-render exposed section header if only unknown findings
+    if (untracked.length > 0) {
+      lines.push("## Untracked secrets (not in .gitignore)", "");
+      lines.push("These files are not ignored by git. A later `git add` can commit them.", "");
+      for (const finding of untracked) {
+        lines.push(
+          `### [${finding.severity.toUpperCase()}] ${finding.provider}`,
+          `**File:** ${finding.file}${finding.line > 0 ? `:${finding.line}` : ""}`,
+          `**Match:** \`${finding.match}\``,
+          `**Fix:** ${finding.fix}`,
+          "",
+        );
+      }
     }
+
     for (const finding of unknown) {
       lines.push(
         `### [${finding.severity.toUpperCase()}] ${finding.provider}`,

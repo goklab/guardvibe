@@ -23,7 +23,7 @@
  * bodies, so example imports embedded in docs/codegen strings are NOT mistaken for real
  * dependencies (verified 0 false positives on GuardVibe's own example-heavy source).
  */
-import { readdirSync, statSync, readFileSync } from "fs";
+import { readdirSync, lstatSync, readFileSync } from "fs";
 import { join, extname, resolve } from "path";
 import { detectTyposquat } from "../utils/typosquat.js";
 import { packageRoot } from "./reachability.js";
@@ -160,7 +160,8 @@ export function baseUrlLocalNames(root: string): Set<string> {
     try { entries = readdirSync(baseDir); } catch { return; }
     for (const e of entries) {
       if (skip.has(e)) continue;
-      let st; try { st = statSync(join(baseDir, e)); } catch { continue; }
+      let st; try { st = lstatSync(join(baseDir, e)); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) names.add(e);
       else {
         const ext = extname(e).toLowerCase();
@@ -193,7 +194,8 @@ export function baseUrlLocalNames(root: string): Set<string> {
     for (const e of entries) {
       if (skip.has(e)) continue;
       const p = join(dir, e);
-      let st; try { st = statSync(p); } catch { continue; }
+      let st; try { st = lstatSync(p); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) walk(p);
     }
   };
@@ -234,7 +236,8 @@ export function collectStatementImports(root: string, opts: { exclude?: string[]
       if (skip.has(e)) continue;
       const p = join(dir, e);
       let st;
-      try { st = statSync(p); } catch { continue; }
+      try { st = lstatSync(p); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { walk(p); continue; }
       if (CODE_EXT.has(extname(e).toLowerCase()) && st.size < 1_000_000) {
         count++;
@@ -267,7 +270,8 @@ export function collectDeclaredPackages(root: string, opts: { exclude?: string[]
       if (skip.has(e)) continue;
       const p = join(dir, e);
       let st;
-      try { st = statSync(p); } catch { continue; }
+      try { st = lstatSync(p); } catch { continue; }
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { walk(p); continue; }
       if (e === "package.json") {
         let json: any;
