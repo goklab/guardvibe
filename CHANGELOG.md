@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.99.0] - 2026-12-23
+
+### Added — 5 rules from daily intel: pnpm, domutils, axios, es-toolkit, snowflake-sdk (745 → 750 rules)
+- **VG1395 — `pnpm` v12 (Rust install path) copied a dependency's manifest `version` string verbatim into the global-virtual-store slot path, so with `enable-global-virtual-store=true` a fresh or resolving install of a dependency with a traversal version writes files outside the store, e.g. git hooks (CVE-2026-145650 / GHSA-jg5c-8mvg-5wph, critical, CVSS 3.1 10.0).** Affected `12.0.0–12.9.x`, fixed in `12.10.0`. Corepack `packageManager` pins and exact/`~` dependency pins on `12.0–12.9` flagged; `^12` and open ranges are not. 13 tests.
+- **VG1396 — `domutils` `removeSubsets()` ran in quadratic time over many nodes (CVE-2026-145165 / GHSA-42h4-gpjh-8xhf, high, CVSS 3.1 7.5), and `getFeed()` multiplied media objects for items nested in other items until the heap was exhausted (CVE-2026-145164 / GHSA-67qx-9g9r-35qr, high, CVSS 3.1 7.5).** Union of both ranges, `1.3.0–4.0.x`, fixed in `4.1.0`. Exact and `~` on `1.3.0–4.0.x`, and `^1.3–^3.x`, flagged; `^4.0.x` and open ranges are not. 15 tests.
+- **VG1397 — `axios` fetch-adapter signal cleanup read `signal.unsubscribe` through the prototype chain, so a polluted `Object.prototype.unsubscribe` throws an uncaught TypeError that can terminate Node.js (CVE-2026-139876 / GHSA-6746-99mh-37fc, high, CVSS 4.0 8.2).** Closes the residual `1.20.x` window above the earlier axios rules; fixed in `1.21.0`. Exact `1.20.x` and `~1.20.x` flagged; `^1.20.x` and open ranges are not. 10 tests.
+- **VG1398 — `es-toolkit/compat` `template` spliced `options.variable`, `options.imports` keys and `options.sourceURL` into source compiled with `new Function`, enabling code execution at compile time (CVE-2026-144776 / GHSA-mc5p-3gj7-h877, high, CVSS 3.1 8.1).** Affected `1.26.0–1.53.0`, fixed in `1.53.1`. Exact `1.26.0–1.53.0` and `~1.26–~1.52` flagged; `~1.53.0`, `^1.x` and open ranges are not. 11 tests.
+- **VG1399 — `snowflake-sdk` WORKLOAD_IDENTITY authentication attached a cloud workload-identity token to the login request before checking that the host is a Snowflake endpoint, letting a modified connection config leak a replayable token (CVE-2026-86600 / GHSA-q57w-g8rw-8595, high, CVSS 3.1 8.2).** Affected `2.1.1–3.2.x`, fixed in `3.3.0`. Exact and `~` on `2.1.1–3.2.x`, and `^2.x`, flagged; `^3.x` and open ranges are not. 13 tests.
+
+CVE version-pin rule count 370 → 375.
+
 ## [3.98.0] - 2026-12-22
 
 ### Added — 2 rules from daily intel: probe-image-size, mysql2 (743 → 745 rules)
