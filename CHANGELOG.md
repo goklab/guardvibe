@@ -5,6 +5,18 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.100.0] - 2026-12-23
+
+### Changed — Supabase: new secret key format, admin-client imports from client components, getClaims advice (#58)
+
+- **VG437 (critical) now also flags Supabase's new secret key in client code.** It matches `SUPABASE_SECRET_KEY`, an `sb_secret_…` literal, and a `"use client"` file that imports the module holding the admin client (a path ending in `supabase/admin`, `supabaseAdmin` or `service-role`). The fix text recommends `import "server-only"` in the admin-client module. Supabase is retiring the legacy `anon` and `service_role` keys by the end of 2026.
+- **VG1007 (critical)** also matches `createClient(…)` initialized with `SUPABASE_SECRET_KEY` or `sb_secret_`.
+- **VG656 (critical)** also flags a committed `.env` containing `SUPABASE_SECRET_KEY=`.
+- **VG427 (medium)** description, fix and fix code now recommend `getClaims()` first, with `getUser()` as the alternative, following Supabase's current guidance. The detection pattern is unchanged.
+- **Secret scanner:** new provider "Supabase Secret Key" (`sb_secret_` followed by 20 or more key characters).
+- **VG430 / VG448 suppressions** treat `SUPABASE_SECRET_KEY` like the service-role names, and the VG441 fix suggestion mentions `SUPABASE_SECRET_KEY`.
+- No rule was added or removed, so the rule counts are unchanged. 12 new test cases.
+
 ## [3.99.1] - 2026-12-23
 
 ### Fixed — auth-coverage matcher parser ReDoS
@@ -1202,7 +1214,7 @@ Gate green (build / lint / test / self-audit PASS / A / 0).
 
 ### Fixed — false-positive precision, verified one rule at a time (no rule-count change, 438 / 36)
 Each claimed false positive was checked against the actual code in the real-world corpus; only genuine FP classes were narrowed, with an old-vs-new diff confirming zero true-positive loss (14 FPs removed corpus-wide, 0 TP lost).
-- **VG434** (Drizzle) retargeted from the *safe* `sql\`${value}\`` tag (which parameterizes interpolations) to the real injection vector — `sql.raw()` interpolated into an executed query. Renamed to "Drizzle sql.raw() Injection".
+- **VG434** (Drizzle) retargeted from the *safe* `sql`${value}`` tag (which parameterizes interpolations) to the real injection vector — `sql.raw()` interpolated into an executed query. Renamed to "Drizzle sql.raw() Injection".
 - **VG514** (Docker Compose secret) no longer fires when the value is an env-var reference (`${VAR}` / `$VAR`); hardcoded literals still fire.
 - **VG001** (hardcoded credentials) skips kebab-case slug values under an uppercase-led enum/constant name (e.g. `UserMissingPassword = "missing-password"`) and values explicitly marked as mock/placeholder (e.g. `"MOCK_DAILY_API_KEY"`).
 - **VG139** (TLS verification disabled) is skipped in test files and no longer matches a `skipVerify = false` substring; real `rejectUnauthorized: false` in production code still fires (the prior "FP" claim was wrong — those are real vulnerabilities).
@@ -1312,11 +1324,11 @@ CVE-version intelligence count 63 → 67. Tests +24. Self-audit PASS A 100.
 ## [3.1.28] - 2026-06-06
 
 ### Fixed
-- **VG010 now catches two-step SQL injection** — queries assembled into a variable (or returned) before reaching the DB sink. Previously only inline `db.query("..." + userInput)` / `db.query(\`...${userInput}\`)` fired; the classic login-bypass shape `const sql = "SELECT ... WHERE u='" + name + "'"; db.get(sql)` slipped through both the regex rules and the taint analyzer. The pattern requires a real DML statement (DML keyword at string start + structural keyword `FROM`/`INTO`/`SET`/`WHERE`/`VALUES`) built via concatenation or template interpolation, so natural-language strings that merely mention SQL (e.g. LLM prompts) are not flagged.
+- **VG010 now catches two-step SQL injection** — queries assembled into a variable (or returned) before reaching the DB sink. Previously only inline `db.query("..." + userInput)` / `db.query(`...${userInput}`)` fired; the classic login-bypass shape `const sql = "SELECT ... WHERE u='" + name + "'"; db.get(sql)` slipped through both the regex rules and the taint analyzer. The pattern requires a real DML statement (DML keyword at string start + structural keyword `FROM`/`INTO`/`SET`/`WHERE`/`VALUES`) built via concatenation or template interpolation, so natural-language strings that merely mention SQL (e.g. LLM prompts) are not flagged.
 
 ### Validation
 - Surfaced by a labeled ground-truth benchmark (gt-sqli now detects 3/3 expected SQLi, up from 2/3)
-- Cross-baseline across 11 real-world repos: 8 unchanged (no false-positive explosion), dvna +1 / payload +3 / unkey +7 — all genuine raw-SQL-construction sites (`sql.raw(\`…${where}…\`)`, ClickHouse builders, user-input login query). An LLM-prompt false-positive class found mid-validation was eliminated by requiring the DML keyword at string start
+- Cross-baseline across 11 real-world repos: 8 unchanged (no false-positive explosion), dvna +1 / payload +3 / unkey +7 — all genuine raw-SQL-construction sites (`sql.raw(`…${where}…`)`, ClickHouse builders, user-input login query). An LLM-prompt false-positive class found mid-validation was eliminated by requiring the DML keyword at string start
 - 7 new unit tests (4 positive var-built shapes, 3 false-positive guards); full suite 1781 → 1788, self-audit PASS A 100, no ReDoS
 
 ## [3.1.27] - 2026-06-06
@@ -1334,7 +1346,7 @@ CVE-version intelligence count 63 → 67. Tests +24. Self-audit PASS A 100.
 ### Added — 5 new rules (424 → 429)
 - **VG1071** axios proxy-auth credential leak on cross-origin redirect. Flags axios client pins on vulnerable ranges where `proxy.auth` Basic credentials are forwarded to the redirect target host; fix advises pinning via `overrides`/`resolutions` to the patched line and stripping `Proxy-Authorization` on host change via a request interceptor
 - **VG1072** hono `setCookie` attribute injection / cookie smuggling. Detects untrusted input flowing into `setCookie(c, name, value, …)` without sanitization of CR / LF / `;` bytes — enables Set-Cookie header injection and downstream cookie smuggling on the same response
-- **VG1073** drizzle `sql.raw()` user-input interpolation. Flags `sql.raw(\`…${userInput}…\`)` and `db.execute(sql.raw(…))` patterns that splice request data into raw SQL — bypasses drizzle's parameterized-query safety net. Fix advises switching to the `sql\`…${userInput}\`` tagged-template form which parameterizes the binding
+- **VG1073** drizzle `sql.raw()` user-input interpolation. Flags `sql.raw(`…${userInput}…`)` and `db.execute(sql.raw(…))` patterns that splice request data into raw SQL — bypasses drizzle's parameterized-query safety net. Fix advises switching to the `sql`…${userInput}`` tagged-template form which parameterizes the binding
 - **VG1074** Miasma supply-chain IOC — `@redhat-cloud-services/*` namespace compromise (RHSB-2026-006). Pins the maintainer-account-takeover wave that shipped credential-exfil postinstall scripts under the Red Hat scope; fix advises pinning to pre-compromise versions via `overrides` and rotating any npm/CI tokens reachable from `npm install`
 - **VG1075** Session messenger exfil endpoint IOC (`filev2.getsession.org`). Detects callsites and stringified URLs that point at the Session-relay endpoint used by the Miasma wave (and other recent supply-chain payloads) to POST exfiltrated `process.env` + `~/.npmrc` content to attacker infrastructure
 
