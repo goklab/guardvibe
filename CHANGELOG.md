@@ -5,6 +5,13 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.99.1] - 2026-12-23
+
+### Fixed — auth-coverage matcher parser ReDoS
+
+- **`auth-coverage` matcher parser (`extractStringLiterals` and `parseMiddlewareMatchers`) no longer uses backtracking regular expressions.** String literals and string matchers are now scanned in linear time, so very long inputs with unterminated quotes or repeated escapes can no longer cause excessive CPU usage. Matching behavior is unchanged. Regression tests cover adversarial inputs of 100,000+ characters.
+- Credit: **F1Security Team HLML (@HLMLSAMDO)** for reporting the issue.
+
 ## [3.99.0] - 2026-12-23
 
 ### Added — 5 rules from daily intel: pnpm, domutils, axios, es-toolkit, snowflake-sdk (745 → 750 rules)
