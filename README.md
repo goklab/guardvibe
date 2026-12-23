@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/guardvibe"><img src="https://img.shields.io/npm/v/guardvibe" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/guardvibe"><img src="https://img.shields.io/npm/dt/guardvibe" alt="npm downloads"></a>
+  <a href="https://github.com/goklab/guardvibe/stargazers"><img src="https://img.shields.io/github/stars/goklab/guardvibe?style=flat" alt="GitHub stars"></a>
   <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License: Apache-2.0"></a>
   <a href="https://github.com/goklab/guardvibe/actions/workflows/ci.yml"><img src="https://github.com/goklab/guardvibe/actions/workflows/ci.yml/badge.svg" alt="Node.js CI"></a>
   <a href="https://www.npmjs.com/package/guardvibe"><img src="https://img.shields.io/badge/provenance-verified-brightgreen" alt="npm provenance"></a>
