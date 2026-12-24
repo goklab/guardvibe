@@ -14,7 +14,8 @@
     "build",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "DISCLAIMER.md"
   ],
   "exports": {
     ".": {
@@ -124,6 +125,9 @@
     "@types/node": "^25.5.2",
     "c8": "^11.0.0",
     "eslint": "^10.2.0",
+    "eslint-plugin-regexp": "^3.3.3",
+    "eslint-plugin-security": "^4.2.1",
+    "fast-check": "^5.0.1",
     "tsx": "^4.22.4",
     "typescript-eslint": "^8.58.0"
   },

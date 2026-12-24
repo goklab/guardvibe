@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  CLI_DISCLAIMER_LINE,
   STAR_PROMPT_MESSAGE,
   maybeShowStarPrompt,
   shouldShowStarPrompt,
@@ -45,6 +46,7 @@ describe("star prompt", () => {
       assert.equal(shown, true, cmd);
       assert.equal(out.length, 1);
       assert.ok(out[0].includes(STAR_PROMPT_MESSAGE));
+      assert.ok(out[0].includes(CLI_DISCLAIMER_LINE));
       assert.ok(existsSync(marker));
     }
   });
