@@ -15,6 +15,9 @@ import { dirname, join } from "node:path";
 export const STAR_PROMPT_MESSAGE =
   "If GuardVibe helped, consider starring us on GitHub: https://github.com/goklab/guardvibe (shown once; set GUARDVIBE_NO_STAR_PROMPT=1 to disable)";
 
+export const CLI_DISCLAIMER_LINE =
+  "Provided AS IS under Apache-2.0, without warranty. Findings are not guaranteed to be complete; you are responsible for your code.";
+
 /** Commands whose human-readable output may be followed by the prompt. */
 export const STAR_PROMPT_COMMANDS = new Set([
   "scan",
@@ -123,7 +126,7 @@ export function maybeShowStarPrompt(ctx: StarPromptContext): boolean {
     mkdirSync(dirname(marker), { recursive: true });
     writeFileSync(marker, new Date().toISOString() + "\n", { flag: "wx" });
     const write = ctx.write ?? ((text: string) => process.stderr.write(text));
-    write("\n  " + STAR_PROMPT_MESSAGE + "\n");
+    write("\n  " + STAR_PROMPT_MESSAGE + "\n  " + CLI_DISCLAIMER_LINE + "\n");
     return true;
   } catch {
     return false;

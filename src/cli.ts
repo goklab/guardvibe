@@ -96,6 +96,8 @@ function printUsage(): void {
     npx guardvibe init claude
     npx guardvibe hook install
     npx guardvibe ci github
+
+  Provided AS IS under Apache-2.0, without warranty. Findings are not guaranteed to be complete; you are responsible for your code.
 `);
 }
 

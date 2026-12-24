@@ -8,6 +8,7 @@
   <a href="https://github.com/goklab/guardvibe/actions/workflows/ci.yml"><img src="https://github.com/goklab/guardvibe/actions/workflows/ci.yml/badge.svg" alt="Node.js CI"></a>
   <a href="https://www.npmjs.com/package/guardvibe"><img src="https://img.shields.io/badge/provenance-verified-brightgreen" alt="npm provenance"></a>
   <a href="https://codecov.io/gh/goklab/guardvibe"><img src="https://codecov.io/gh/goklab/guardvibe/graph/badge.svg" alt="codecov"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/goklab/guardvibe"><img src="https://api.scorecard.dev/projects/github.com/goklab/guardvibe/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <p align="center">
@@ -171,7 +172,14 @@ To report a vulnerability privately, use [GitHub Private Vulnerability Reporting
 
 ## Disclaimer
 
-GuardVibe is free, volunteer-maintained, open-source software provided under the Apache-2.0 license on an "AS IS" basis, without warranties of any kind, and its maintainers accept no liability. GuardVibe is an assistive scanner; it does not replace a security audit or professional security review, and the accuracy or completeness of its results is not guaranteed.
+GuardVibe is free, volunteer-maintained, open-source software provided under the Apache-2.0 license on an **"AS IS"** basis, without warranties of any kind, and its maintainers accept no liability.
+
+- **No guarantee of completeness:** GuardVibe helps detect common issues, but it is not guaranteed to find every vulnerability or misconfiguration.
+- **User responsibility:** You are responsible for reviewing, testing, and securing your own code.
+- **Not a substitute for a security audit:** GuardVibe assists with, but does not replace, professional security review.
+- **No SLA or bug bounty:** Maintenance and vulnerability reports are handled best-effort with no SLA or bounty program.
+
+See [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md) for details.
 
 ## License
 
