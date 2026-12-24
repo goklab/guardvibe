@@ -136,7 +136,7 @@ export function parseDeepScanResult(response: string): DeepScanFinding[] {
   let jsonStr = response.trim();
 
   // Extract JSON from markdown code block
-  const codeBlockMatch = /```(?:json)?\s*\n?([\s\S]*?)\n?```/.exec(jsonStr);
+  const codeBlockMatch = /```(?:json)?([\s\S]*?)```/.exec(jsonStr);
   if (codeBlockMatch) {
     jsonStr = codeBlockMatch[1].trim();
   }
