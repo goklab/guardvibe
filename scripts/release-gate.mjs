@@ -80,6 +80,45 @@ if (!failed) {
   }
 }
 
+// Informational Security tab check (CodeQL + Dependabot high/critical).
+// Never fails the local gate on 403 or missing gh CLI; prints manual reminder instead.
+if (!failed) {
+  process.stdout.write("▶ security alerts (informational) … ");
+  try {
+    const checkEndpoint = (endpoint) =>
+      spawnSync("gh", ["api", endpoint], {
+        cwd: process.cwd(),
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+    const codeql = checkEndpoint("repos/goklab/guardvibe/code-scanning/alerts?state=open&per_page=100");
+    const dependabot = checkEndpoint("repos/goklab/guardvibe/dependabot/alerts?state=open&severity=high,critical&per_page=100");
+
+    if (codeql.error || dependabot.error || codeql.status !== 0 || dependabot.status !== 0) {
+      console.log("⚠️  (manual: check Security tab)");
+      results.push(["security-alerts", true, "manual: check Security tab (API returned 403/unavailable for local token)"]);
+    } else {
+      const cqAlerts = JSON.parse(codeql.stdout || "[]").filter((a) => {
+        const s = String(a?.rule?.security_severity_level ?? "").toLowerCase();
+        return s === "high" || s === "critical";
+      });
+      const depAlerts = JSON.parse(dependabot.stdout || "[]");
+      const summary = `CodeQL high/critical: ${cqAlerts.length}, Dependabot high/critical: ${depAlerts.length}`;
+      if (cqAlerts.length > 0 || depAlerts.length > 0) {
+        console.log(`⚠️  (${summary} — manual: check Security tab)`);
+        results.push(["security-alerts", true, `${summary} — resolve before tagging/releasing`]);
+      } else {
+        console.log(`✅ (${summary})`);
+        results.push(["security-alerts", true, ""]);
+      }
+    }
+  } catch {
+    console.log("⚠️  (manual: check Security tab)");
+    results.push(["security-alerts", true, "manual: check Security tab"]);
+  }
+}
+
 console.log("\n" + "=".repeat(60));
 for (const [name, ok, detail] of results) {
   console.log(`  ${ok ? "🟢" : "🔴"} ${name}${detail ? "\n      " + detail.replace(/\n/g, "\n      ") : ""}`);
