@@ -307,11 +307,17 @@ export function parseProtectedRouteMatchers(content: string): string[] {
  * are used raw. Tries the likely form first, falls back to the other, and NEVER throws
  * on a malformed pattern (returns null, which callers skip).
  */
+const MAX_MATCHER_LENGTH = 256;
+const NESTED_QUANTIFIER_RE = /\([^)+*]*[+*][^)]*\)[+*{]|(?:[+*]|\{\d+,\d*\})\s*(?:[+*]|\{\d+,\d*\})/;
+
 function matcherToRegex(pattern: string): RegExp | null {
+  if (pattern.length > MAX_MATCHER_LENGTH) return null;
+  if (NESTED_QUANTIFIER_RE.test(pattern)) return null;
   const pathConvert = (p: string) => p.replace(/\/:[\w]+\*/g, "(?:/.*)?").replace(/:[\w]+/g, "[^/]+");
   const looksRegex = /[(|]|\.\*|\\[dwsDWS]|\[\^?/.test(pattern);
   const candidates = looksRegex ? [pattern, pathConvert(pattern)] : [pathConvert(pattern), pattern];
   for (const c of candidates) {
+    if (c.length > MAX_MATCHER_LENGTH * 2 || NESTED_QUANTIFIER_RE.test(c)) continue;
     try { return new RegExp("^" + c + "$"); } catch { /* try next form */ }
   }
   return null;
@@ -370,8 +376,7 @@ function hasAuthGuard(code: string, custom?: RegExp | null): boolean {
   if (/(?:session|token|user)\s*(?:&&|!==?\s*null|\?\.)/.test(code)) return true;
   // 401/403 responses indicating auth enforcement
   if (/(?:status:\s*(?:401|403)|new\s+Response\s*\([^)]*(?:401|403)|Unauthorized|Forbidden)/.test(code)) return true;
-  // guardvibe-ignore VG153
-  if (/await\s+(?:\w+\.)*\w*(?:auth|Auth|session|Session|permission|Permission|guard|Guard|verify|Verify|protect|Protect)\w*\s*\(/i.test(code)) return true;
+  if (/await\s+[\w.]{0,120}(?:auth|session|permission|guard|verify|protect)\w{0,40}\s*\(/i.test(code)) return true;
   return false;
 }
 

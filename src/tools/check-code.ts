@@ -1,6 +1,7 @@
 import { basename } from "path";
 import { owaspRules, type SecurityRule } from "../data/rules/index.js";
 import { loadConfig } from "../utils/config.js";
+import { customAuthGuardPattern } from "./auth-coverage.js";
 import { loadIgnoreFile, isIgnored } from "../utils/ignore.js";
 import { securityBanner } from "../utils/banner.js";
 import { looksMinified } from "../utils/constants.js";
@@ -292,7 +293,7 @@ function hasRoleCheckPattern(code: string): boolean {
       /(?:requireAdmin|requireRole|checkAdmin|isAdmin|verifyAdmin|assertAdmin)\s*\(/i.test(code)) return true;
   // await requireAdmin() with error check pattern (naming-agnostic admin guard)
   // guardvibe-ignore VG153 — dotted-identifier path matcher; dot-anchored segments make backtracking linear
-  if (/await\s+(?:\w+\.)*\w*(?:Admin|admin)\w*\s*\([^)]*\)(?:[ \t]*;[ \t]*|[ \t]*)\r?\n[ \t]*if\s*\(/i.test(code)) return true;
+  if (/await\s+[\w.]{0,120}admin\w{0,40}\s*\([^)]{0,200}\)(?:[ \t]*;[ \t]*|[ \t]*)\r?\n[ \t]*if\s*\(/i.test(code)) return true;
   return false;
 }
 
@@ -444,8 +445,8 @@ export function analyzeCode(
 
   // Config: check custom auth function names from .guardviberc
   if (!codeHasAuthGuard && config.authFunctions && config.authFunctions.length > 0) {
-    const customPattern = new RegExp(`(?:${config.authFunctions.join("|")})\\s*\\(`, "i");
-    if (customPattern.test(code)) codeHasAuthGuard = true;
+    const customPattern = customAuthGuardPattern(config.authFunctions);
+    if (customPattern && customPattern.test(code)) codeHasAuthGuard = true;
   }
 
   // Line numbers inside multi-line /* */ block comments — computed once per file
@@ -949,8 +950,9 @@ export function analyzeCode(
         const varMatch = match[0].match(/\(\s*(\w+)/);
         if (varMatch) {
           const varName = varMatch[1];
+          const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           const literalAssign = new RegExp(
-            `\\b(?:const|let|var)\\s+${varName}\\s*(?::\\s*[\\w<>\\[\\],\\s]+\\s*)?=\\s*(?:"[^"]*"|'[^']*'|\`[^\`$]*\`)\\s*;?`,
+            "(?<![\\w$])(?:const|let|var)\\s+" + escapedVarName + "(?:\\s*:\\s*[\\w<>\\[\\],](?:[\\w<>\\[\\],\\s]{0,118}[\\w<>\\[\\],])?)?\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|`[^`$]*`)\\s*;?",
           );
           if (literalAssign.test(code)) continue;
         }
@@ -969,7 +971,8 @@ export function analyzeCode(
         if (looksMinified(code)) continue;
         const v = match[0].match(/\(\s*([A-Za-z_$]\w*)\s*[,)]/)?.[1];
         if (v) {
-          const safeOrigin = new RegExp(`\\b${v}\\s*=\\s*(?:["'\\\`]https?:\\/\\/|process\\.env\\b)`);
+          const escapedV = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const safeOrigin = new RegExp("(?<![\\w$])" + escapedV + "\\s*=\\s*(?:[\"'`]https?:\\/\\/|process\\.env\\b)");
           if (safeOrigin.test(code)) continue;
         }
       }
@@ -1134,7 +1137,7 @@ export function analyzeCode(
           // — the interpolation produces only `?` positional placeholders, values pass via the
           // params array. Inherently parameterized; not injectable.
           const allPlaceholderGen = interps.length > 0 && interps.every(s =>
-            /\.map\s*\(\s*(?:\([\w,\s]*\)|\w+)\s*=>\s*["']\?["']/.test(s) || /^\$\{\s*["']\?["']\s*\}$/.test(s));
+            /\.map\s*\(\s*(?:\([\w,\s]{0,80}\)|\w{1,40})\s*=>\s*["']\?["']/.test(s) || /^\$\{\s*["']\?["']\s*\}$/.test(s));
           if ((isParameterized && allSafe) || allPlaceholderGen) continue;
         }
       }
@@ -1159,7 +1162,8 @@ export function analyzeCode(
           const varName = varMatch[1];
           // Detect: `const NAME = [` (literal array) or `const NAME: SomeType = [`. The array
           // can span multiple lines so just check for the `[` on the assignment.
-          const declRe = new RegExp(`(?:const|let|var)\\s+${varName}\\s*(?::\\s*[\\w<>[\\],\\s|.]+)?\\s*=\\s*\\[`);
+          const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const declRe = new RegExp("(?:const|let|var)\\s+" + escapedVarName + "(?:\\s*:\\s*[\\w<>[\\],|.](?:[\\w<>[\\],\\s|.]{0,118}[\\w<>[\\],|.])?)?\\s*=\\s*\\[");
           if (declRe.test(code)) continue;
         }
         // Property-access shapes that defeat single-identifier matching:

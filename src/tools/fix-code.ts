@@ -108,7 +108,7 @@ function generatePatch(finding: Finding, sourceLine: string): string | undefined
   // --- Hardcoded credentials / secrets -> env var ---
   if (["VG001", "VG062", "VG060", "VG506", "VG514", "VG517", "VG603",
        "VG621", "VG626", "VG651", "VG665", "VG677"].includes(rule.id)) {
-    const match = /(\w+)\s*[:=]\s*['"][^'"]+['"]/.exec(sourceLine);
+    const match = /\b(\w{1,64})\s*[:=]\s*['"][^'"]{1,500}['"]/.exec(sourceLine);
     if (match) {
       const varName = match[1];
       const envName = varName.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
@@ -346,7 +346,7 @@ function generateStructuredEdit(
   // --- Hardcoded credentials → env var ---
   if (["VG001", "VG062", "VG060", "VG506", "VG514", "VG517", "VG603",
        "VG621", "VG626", "VG651", "VG665", "VG677"].includes(rule.id)) {
-    const m = /(\w+)\s*[:=]\s*['"][^'"]+['"]/.exec(sourceLine);
+    const m = /\b(\w{1,64})\s*[:=]\s*['"][^'"]{1,500}['"]/.exec(sourceLine);
     if (m) {
       const envName = m[1].replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
       return {
