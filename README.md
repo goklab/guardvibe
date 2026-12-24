@@ -45,7 +45,7 @@ Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commi
 - **🎯 Deterministic, not probabilistic.** Same code = same result, every run (content-hashed). Your AI guesses; GuardVibe doesn't.
 - **🗺️ Sees the whole repo.** Cross-file taint + auth-coverage across every route — catches the unprotected endpoint your agent's narrow context missed.
 - **🔍 An independent second pair of eyes.** The thing that wrote the code can't review itself. GuardVibe is the outside checker on AI-written code — in the loop *while* your AI codes (real-time edit hook), not after.
-- **⬅️ NEW: Starts before the first line of code.** Every scanner on earth — including your agent reviewing itself — acts *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. This helps reduce common security issues before code is written. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
+- **⬅️ NEW: Starts before the first line of code.** Most scanners, including your agent reviewing itself, run *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. This helps reduce common security issues before code is written. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
 
 **The security MCP built for vibe coding.** 750 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
 
@@ -75,6 +75,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.100.0** — Supabase new secret key (`sb_secret_…`, `SUPABASE_SECRET_KEY`) detection in client code, admin-client imports and committed `.env` files; `getClaims()` advice; one-time CLI star prompt
 - **v3.99** — pnpm v12 global virtual store path traversal, domutils CPU/memory exhaustion DoS, axios fetch-adapter signal cleanup DoS, es-toolkit template option code injection, snowflake-sdk workload identity token exposure rules
 - **v3.98** — probe-image-size EXIF sub-IFD fan-out DoS, mysql2 NO_BACKSLASH_ESCAPES SQL injection rules
 - **v3.97** — network-ai APSAdapter fail-open signature verification privilege escalation, terriajs-server incomplete reserved IP filtering SSRF rules
@@ -85,18 +86,20 @@ New CVE rules ship almost every day. Full history: [CHANGELOG.md](https://github
 
 GuardVibe is purpose-built for the AI coding workflow. Traditional tools are excellent for enterprise CI/CD pipelines — GuardVibe fills a different gap.
 
-| Capability | GuardVibe | Traditional SAST | Dependency Scanners |
-|-----------|-----------|-----------------|-------------------|
-| Runs inside AI agents (MCP) | Native | Not supported | Not supported |
-| Zero config setup | `npx guardvibe` | Account + config required | Built-in (limited) |
-| Vibecoding stack rules (Next.js, Supabase, Clerk, tRPC, Hono) | 100+ dedicated | Generic patterns | Not applicable |
-| AI/LLM security (prompt injection, MCP, tool abuse) | 68 rules | Experimental/None | None |
-| AI host security (CVE-2025-59536, CVE-2026-21852) | `guardvibe doctor` | Not supported | Not supported |
-| Auto-fix suggestions for AI agents | `fix_code` tool | CLI autofix | Not supported |
-| CVE version detection | 375 packages, refreshed daily | Extensive | Extensive |
-| Compliance mapping (SOC2, PCI-DSS, HIPAA) | Built-in | Paid tier | None |
-| SARIF CI/CD export | Yes | Yes | Limited |
-| Rule count | 750 (focused, 68 AI-native) | 5000+ (broad) | N/A |
+| Capability | GuardVibe | Other SAST / dependency scanners |
+|-----------|-----------|-----------------|
+| Runs inside AI agents (MCP) | Native | Varies by tool |
+| Setup | `npx guardvibe`, no account | Varies by tool |
+| Vibecoding stack rules (Next.js, Supabase, Clerk, tRPC, Hono) | 100+ dedicated | Varies by tool |
+| AI/LLM security (prompt injection, MCP, tool abuse) | 68 rules | Varies by tool |
+| AI host security (CVE-2025-59536, CVE-2026-21852) | `guardvibe doctor` | Varies by tool |
+| Auto-fix suggestions for AI agents | `fix_code` tool | Varies by tool |
+| CVE version detection | 375 packages, refreshed daily | Common in dependency scanners |
+| Compliance mapping (SOC2, PCI-DSS, HIPAA) | Built-in (mapping only, not a certification) | Varies by tool |
+| SARIF CI/CD export | Yes | Common |
+| Rule count | 750 (focused, 68 AI-native) | Varies by tool |
+
+Capabilities of other tools change over time; check each tool's current documentation.
 
 **When to use GuardVibe:** You're building with AI agents and want security scanning integrated into your coding workflow — no dashboard, no account, no CI setup.
 
@@ -160,7 +163,6 @@ GuardVibe takes supply chain security seriously:
 
 - **npm provenance** — every published version is cryptographically signed via Sigstore, linking the package to this exact GitHub repo and commit. Verify with `npm audit signatures`
 - **2FA enabled** — npm account protected with two-factor authentication
-- **Branch protection** — force push disabled on main, admin enforcement enabled
 - **Tag protection** — version tags (`v*`) cannot be deleted or force-pushed
 - **Minimal CI permissions** — GitHub Actions workflows use `permissions: contents: read` only
 - **Minimal, fully-audited runtime dependencies** — only three direct dependencies: the MCP SDK, Zod, and the TypeScript compiler (used for AST-based dataflow analysis). Zod and TypeScript are zero-sub-dependency, pure-JS packages. The MCP SDK pulls a small set of widely-used, audited transitive packages (e.g. `express`, `cors`, `ajv`) for its optional HTTP transport — GuardVibe itself runs over stdio. No native bindings anywhere in the tree, and all code analysis runs locally and offline
@@ -173,4 +175,4 @@ GuardVibe is free, volunteer-maintained, open-source software provided under the
 
 ## License
 
-Apache 2.0 — open source, patent-safe, enterprise-ready. Built by [GokLab](https://github.com/goklab).
+Apache 2.0 — open source. Built by [GokLab](https://github.com/goklab).
