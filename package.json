@@ -122,7 +122,7 @@
     "minimatch": "^11.0.1"
   },
   "devDependencies": {
-    "@types/node": "^25.5.2",
+    "@types/node": "^26.6.12",
     "c8": "^11.0.0",
     "eslint": "^10.2.0",
     "eslint-plugin-regexp": "^3.3.3",
