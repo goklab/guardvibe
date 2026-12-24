@@ -134,12 +134,17 @@ function probeVersions(range) {
 
 const versionCache = new Map();
 
+/** Encode a package name for the registry URL path; scoped names need every "/" encoded. */
+export function encodePackageName(name) {
+  return name.replaceAll("/", "%2f");
+}
+
 /** Stable published versions of a package, or null if the registry can't be reached. */
 async function publishedVersions(name) {
   if (versionCache.has(name)) return versionCache.get(name);
   let versions = null;
   try {
-    const res = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}`, {
+    const res = await fetch(`https://registry.npmjs.org/${encodePackageName(name)}`, {
       headers: { Accept: "application/vnd.npm.install-v1+json", "User-Agent": "guardvibe-intel-check" },
     });
     if (res.ok) {
@@ -205,7 +210,10 @@ async function uncoveredPins(advisory, rules) {
   return probed === 0 ? null : missing;
 }
 
-(async () => {
+// Only run the triage when executed as a script, so tests can import helpers.
+const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) (async () => {
   const cov = buildCoverage();
   let advisories;
   try {

@@ -340,6 +340,20 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Build an anchored regex for an authExceptions path from .guardviberc.
+ * Dynamic segments ([slug]) become [^/]+; every other character is matched
+ * literally, so regex metacharacters in the configured path (dots, plus signs,
+ * parentheses, backslashes, ...) cannot change what the pattern matches or make it invalid.
+ */
+export function authExceptionToRegex(path: string): RegExp {
+  const source = path
+    .split(/(\[[\w]+\])/)
+    .map(part => (/^\[[\w]+\]$/.test(part) ? "[^/]+" : escapeRegExp(part)))
+    .join("");
+  return new RegExp("^" + source + "$");
+}
+
 /** Matches calls to project-specific guards listed in .guardviberc `authFunctions`. */
 export function customAuthGuardPattern(authFunctions?: string[]): RegExp | null {
   const names = (authFunctions ?? []).map(n => n.trim()).filter(n => /^[A-Za-z_$][\w$]*$/.test(n));
@@ -458,8 +472,7 @@ export function analyzeAuthCoverage(routeFiles: FileEntry[], middlewareContent: 
       if (route.hasAuthGuard || route.middlewareCovered) continue;
       const isExcepted = authExceptions.some(exc => {
         // guardvibe-ignore VG153
-        const excPath = exc.path.replace(/\[[\w]+\]/g, "[^/]+");
-        const regex = new RegExp("^" + excPath.replace(/\//g, "\\/") + "$");
+        const regex = authExceptionToRegex(exc.path);
         return regex.test(route.urlPath) || route.urlPath === exc.path || route.urlPath.startsWith(exc.path + "/");
       });
       if (isExcepted) {
