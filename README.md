@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <b>Security infrastructure your AI can't be.</b><br>
-  Deterministic, post-cutoff-current, whole-repo, author-independent security verification for AI-written code — 750 security rules, 39 tools, 100% local.
+  <b>Deterministic security MCP for vibe coding.</b><br>
+  750 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded. Network use is limited to public CVE/advisory and package-registry lookups, plus the optional deep scan, which sends code to an LLM provider only if you configure an API key.
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@ Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commi
 
 ---
 
-> **Security infrastructure your AI can't be.**
+> **Deterministic security MCP for vibe coding.**
 > No matter how good your coding agent gets, it can't know the CVE published after its training cutoff, it can't deterministically guarantee the same check every run, it can't hold your whole repo in context, and it can't objectively review its own code. GuardVibe does all four — the deterministic, post-cutoff-current, whole-repo, author-independent verification layer for AI-written code.
 
 - **🗓️ Knows what your AI doesn't.** CVE rules refreshed **daily** from GHSA / OSV.dev / CISA KEV — GuardVibe flags vulnerable dependencies published *after* your model's training cutoff. (375 CVE rules, `npm run intel` daily triage.)
@@ -61,7 +61,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 - **750 security rules, 39 tools** purpose-built for the stacks AI agents generate
 - **Zero setup friction** — `npx guardvibe` and you're scanning
-- **No account required** — runs 100% locally, no API keys, no cloud
+- **No account required** — runs locally, no API keys, no cloud; your code is not uploaded
 - **Understands your stack** — not generic SAST, but rules that know Next.js, Supabase, Stripe, Clerk, and the tools you actually use
 - **CVE version intelligence** — detects 375 known vulnerable package versions in package.json, refreshed every day from GHSA / OSV.dev / CISA KEV
 - **AI agent & MCP security** — detects MCP server vulnerabilities, tool-description prompt injection (OWASP MCP Top 10), model-controlled sandbox-disable flags, excessive AI permissions, indirect prompt injection
@@ -163,7 +163,7 @@ GuardVibe takes supply chain security seriously:
 - **Branch protection** — force push disabled on main, admin enforcement enabled
 - **Tag protection** — version tags (`v*`) cannot be deleted or force-pushed
 - **Minimal CI permissions** — GitHub Actions workflows use `permissions: contents: read` only
-- **Minimal, fully-audited runtime dependencies** — only three direct dependencies: the MCP SDK, Zod, and the TypeScript compiler (used for AST-based dataflow analysis). Zod and TypeScript are zero-sub-dependency, pure-JS packages. The MCP SDK pulls a small set of widely-used, audited transitive packages (e.g. `express`, `cors`, `ajv`) for its optional HTTP transport — GuardVibe itself runs over stdio. No native bindings anywhere in the tree, and all code analysis runs 100% locally and offline
+- **Minimal, fully-audited runtime dependencies** — only three direct dependencies: the MCP SDK, Zod, and the TypeScript compiler (used for AST-based dataflow analysis). Zod and TypeScript are zero-sub-dependency, pure-JS packages. The MCP SDK pulls a small set of widely-used, audited transitive packages (e.g. `express`, `cors`, `ajv`) for its optional HTTP transport — GuardVibe itself runs over stdio. No native bindings anywhere in the tree, and all code analysis runs locally and offline
 
 To report a vulnerability privately, use [GitHub Private Vulnerability Reporting](https://github.com/goklab/guardvibe/security/advisories/new) or email info@goklab.com. Please do not open public issues for security vulnerabilities.
 

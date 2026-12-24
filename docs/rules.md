@@ -101,7 +101,7 @@ You write code with AI
     |
 AI agent calls GuardVibe MCP tools
     |
-GuardVibe scans locally (no cloud, no API)
+GuardVibe scans locally (no cloud)
     |
 Returns findings with severity, OWASP mapping, and fix suggestions
     |
