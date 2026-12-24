@@ -7,7 +7,7 @@ export const cicdRules: SecurityRule[] = [
     severity: "critical",
     owasp: "A01:2025 Broken Access Control",
     description: "GitHub Actions secrets interpolated directly in run steps can leak via process logs or error messages.",
-    pattern: /run:\s*.*\$\{\{\s*secrets\./gi,
+    pattern: /run:[ \t]*(?:\S[^\n]*)?\$\{\{\s*secrets\./gi,
     languages: ["yaml"],
     fix: "Pass secrets as environment variables instead of interpolating in run steps.",
     fixCode: "# Pass secrets via env, not interpolation\nsteps:\n  - run: echo \"deploying\"\n    env:\n      MY_SECRET: ${{ secrets.MY_SECRET }}",
@@ -56,7 +56,7 @@ export const cicdRules: SecurityRule[] = [
     owasp: "A02:2025 Injection",
     description:
       "Untrusted input from github.event context (issue title, PR body, comment body, head ref) is interpolated in a run step. Attackers can inject arbitrary shell commands via crafted issue titles or PR descriptions. This caused CVE-2025-53104 and compromised thousands of repos.",
-    pattern: /run:\s*.*\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review|head_commit)\.(?:title|body|head\.ref|label\.name|message)/gi,
+    pattern: /run:[ \t]*(?:\S[^\n]*)?\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review|head_commit)\.(?:title|body|head\.ref|label\.name|message)/gi,
     languages: ["yaml"],
     fix: "Never interpolate github.event data in run steps. Pass it through an environment variable instead.",
     fixCode:
@@ -99,7 +99,7 @@ export const cicdRules: SecurityRule[] = [
     description:
       "A CI workflow runs `npm install` or `npm ci` without `--expect-provenance` (npm 10.2+, requires every installed package to ship an SLSA provenance attestation signed against the npm registry) or `--ignore-scripts` (skips lifecycle scripts that typosquats and compromised maintainers use as the execution beachhead). One of the two should be on every CI install step. The 2026 @tanstack mass-malware wave, the 2022 node-ipc protestware, and the long tail of post-install crypto-miners all execute through lifecycle scripts the first time the package lands on a build runner — once that command runs, the runner's secrets are reachable. `--expect-provenance` raises the bar further by refusing unsigned packages entirely; pair it with `--ignore-scripts` for packages whose maintainers have not yet published provenance.",
     pattern:
-      /(?:^|\n)\s*(?:-\s+)?(?:run|cmd|shell):\s*[|>-]?\s*["'`]?[^"'`\n]*\bnpm\s+(?:ci|install|i)\b(?![^\n"'`]*--(?:expect-provenance|ignore-scripts))[^\n"'`]*/gi,
+      /(?:^|\n)[ \t]*(?:-[ \t]+)?(?:run|cmd|shell):(?:[ \t]*[|>-][ \t]*\r?\n[ \t]*|[ \t]+)(?:["'`]?[^\s"'`\n][^\n"'`]*)?\bnpm[ \t]+(?:ci|install|i)\b(?![^\n"'`]*--(?:expect-provenance|ignore-scripts))[^\n"'`]*/gi,
     languages: ["yaml"],
     fix: "Add `--expect-provenance` (recommended for new pipelines) or `--ignore-scripts` (broadest compatibility) to every `npm install` / `npm ci` invocation in CI. `--expect-provenance` will fail the install if any package lacks a signed SLSA attestation — combine with `--ignore-scripts` while upstream packages catch up to provenance. For deployments that must run `postinstall` (e.g. native binary build), narrow the allowlist instead of disabling the flag globally.",
     fixCode:

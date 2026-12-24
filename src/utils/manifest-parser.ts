@@ -46,6 +46,7 @@ function sanitizeVersion(rawVersion: string): string | null {
 
 function parsePackageJson(content: string): ParsedPackage[] {
   const pkg = JSON.parse(content);
+  if (!pkg || typeof pkg !== "object") return [];
   const packages: PackageAccumulator = new Map();
 
   for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
@@ -61,6 +62,7 @@ function parsePackageJson(content: string): ParsedPackage[] {
 
 function parsePackageLock(content: string): ParsedPackage[] {
   const lock = JSON.parse(content);
+  if (!lock || typeof lock !== "object") return [];
   const packages: PackageAccumulator = new Map();
 
   if (lock.packages && typeof lock.packages === "object") {
