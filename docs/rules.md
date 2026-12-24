@@ -113,6 +113,6 @@ AI agent fixes issues before they reach production
 Tested on real AI-built projects (837 files, Next.js + Supabase + Clerk):
 
 - Scan time: **~1.2s** (837 files)
-- False positive rate: **near zero** — context-aware detection (React Native, Supabase client/server, static innerHTML, git-aware secrets)
-- Detection rate: **100%** on known vulnerability patterns
+- False positive rate: **low** — context-aware detection (React Native, Supabase client/server, static innerHTML, git-aware secrets)
+- Detection rate: finds many common known vulnerability patterns covered by its rule set (measured on the project's internal test corpus; not a guarantee of completeness)
 - Security score: **A (99/100)** on production projects

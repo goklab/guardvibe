@@ -138,7 +138,7 @@ Plugins can also export custom `tools` (implementing `GuardVibeTool`). Name your
 
 ## Reporting Security Issues
 
-To report a vulnerability in GuardVibe itself, email info@goklab.com or open a GitHub issue.
+To report a vulnerability in GuardVibe itself, use [GitHub Private Vulnerability Reporting](https://github.com/goklab/guardvibe/security/advisories/new) or email info@goklab.com (see [SECURITY.md](SECURITY.md)). Please do not open public issues for security vulnerabilities.
 
 ## License
 
