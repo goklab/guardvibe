@@ -105,7 +105,7 @@ function scanPermissions(
       // Check for allowedTools with dangerous patterns
       if (Array.isArray(parsed.permissions?.allow)) {
         for (const perm of parsed.permissions.allow) {
-          if (typeof perm === "string" && /^(?:Bash|Edit|Write)\(.*\*.*\)$/i.test(perm)) {
+          if (typeof perm === "string" && /^(?:Bash|Edit|Write)\([^)*]*\*[^)]*\)$/i.test(perm)) {
             findings.push({
               ruleId: "VG893",
               severity: "medium",

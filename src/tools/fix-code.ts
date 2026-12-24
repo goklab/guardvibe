@@ -422,8 +422,8 @@ function generateStructuredEdit(
   }
 
   // --- VG1033: append maxSteps to single-line generateText/etc tool call ---
-  if (rule.id === "VG1033" && /(?:generateText|streamText|generate|streamObject|invoke|run)\s*\(\s*\{[^}]*\btools\s*:/.test(sourceLine) && /\}\s*\)\s*;?\s*$/.test(sourceLine)) {
-    const newText = sourceLine.replace(/(\})(\s*\)\s*;?\s*)$/, ", maxSteps: 8 $1$2");
+  if (rule.id === "VG1033" && /(?:generateText|streamText|generate|streamObject|invoke|run)\s*\(\s*\{[^}]*\btools\s*:/.test(sourceLine) && /\}\s*\)(?:\s*;\s*|\s*)$/.test(sourceLine)) {
+    const newText = sourceLine.replace(/(\})(\s*\)(?:\s*;\s*|\s*))$/, ", maxSteps: 8 $1$2");
     if (newText !== sourceLine) {
       return { startLine: line, endLine: line, oldText: sourceLine, newText };
     }
@@ -439,7 +439,7 @@ function generateStructuredEdit(
 
   // --- VG1031: AI message via raw-HTML React prop → ReactMarkdown ---
   if (rule.id === "VG1031") {
-    const RAW_HTML_PROP_RE = new RegExp("(<\\w+)\\s+" + "dangerously" + "SetInnerHTML\\s*=\\s*\\{\\{\\s*__html\\s*:\\s*([^}]+?)\\s*\\}\\}\\s*(\\/?)>");
+    const RAW_HTML_PROP_RE = new RegExp("(<\\w+)\\s+" + "dangerously" + "SetInnerHTML\\s*=\\s*\\{\\{\\s*__html\\s*:\\s*([^\\s}][^}]*)\\}\\}\\s*(\\/?)>");
     const m = sourceLine.match(RAW_HTML_PROP_RE);
     if (m) {
       const inner = m[2].trim();

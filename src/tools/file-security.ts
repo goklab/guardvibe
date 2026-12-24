@@ -60,6 +60,7 @@ const TEST_FILE_RE = /(?:\.(?:[\w-]+-)?(?:spec|test|e2e|stories|cy)\.(?:ts|tsx|j
 
 // Synthetic regex that never matches — synthetic rules are only ever attached to
 // pre-computed findings, never run against source.
+// eslint-disable-next-line regexp/no-empty-lookarounds-assertion -- intentional never-match sentinel for synthetic findings
 const NEVER_MATCH = /(?!)/;
 
 

@@ -276,7 +276,7 @@ function parseExports(file: string, content: string): ExportInfo {
 
     // CommonJS: module.exports = funcName (default export)
     {
-      const re = /module\.exports\s*=\s*([\w$]+)\s*;?\s*$/;
+      const re = /module\.exports\s*=\s*([\w$]+)(?:\s*;\s*|\s*)$/;
       const m = re.exec(line);
       if (m && !line.includes("{")) {
         hasDefault = true;
@@ -447,7 +447,7 @@ function checkParamFlowsToReturn(paramName: string, body: string): boolean {
   }
 
   for (const line of lines) {
-    const returnMatch = /\breturn\s+(.+?)[\s;]*$/.exec(line);
+    const returnMatch = /\breturn\s+(\S.*)/.exec(line.replace(/[\s;]+$/, ""));
     if (!returnMatch) continue;
     const returnExpr = returnMatch[1].trim();
     // Direct return of tainted variable (e.g., "return trimmed;")
