@@ -5,7 +5,7 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.100.0] - 2026-12-23
+## [3.100.0] - 2026-12-24
 
 ### Changed — Supabase: new secret key format, admin-client imports from client components, getClaims advice (#58)
 
@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Secret scanner:** new provider "Supabase Secret Key" (`sb_secret_` followed by 20 or more key characters).
 - **VG430 / VG448 suppressions** treat `SUPABASE_SECRET_KEY` like the service-role names, and the VG441 fix suggestion mentions `SUPABASE_SECRET_KEY`.
 - No rule was added or removed, so the rule counts are unchanged. 12 new test cases.
+
+### Added — CLI star prompt
+
+- **One-time star prompt in the CLI.** After a scan, the CLI may show a single optional reminder on stderr asking users to star the repository on GitHub. It is shown at most once per user and stays silent in CI, in MCP mode, with machine-readable output formats, with an output file, and when the GUARDVIBE_NO_STAR_PROMPT environment variable is set. 13 tests.
+- **Social preview image and Stars badge.** Added a social preview image (1280x640) and a GitHub Stars badge to the README.
+
+### Changed — security policy and documentation
+
+- **SECURITY.md** now describes GuardVibe as a free, volunteer-maintained project, states that there is no bug bounty or rewards, and explains that reports are handled on a best-effort basis with no response-time or service-level commitment. Reports go through GitHub Private Vulnerability Reporting or email; public issues should not be used for vulnerabilities. Only the latest published release is supported.
+- **README Disclaimer.** Added a Disclaimer section noting that GuardVibe is free, volunteer-maintained, open-source software provided "AS IS" without warranties, is an assistive scanner, and does not replace a professional security review.
+- **Issue templates.** The bug report and false positive templates now remind contributors not to report security vulnerabilities in public issues and link to the security policy. CONTRIBUTING.md points to private reporting channels as well.
+- **Wording.** Some descriptions in the README and docs were reworded to more measured phrasing, for example that the tool helps find common issues rather than implying complete coverage.
 
 ## [3.99.1] - 2026-12-23
 
