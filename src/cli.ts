@@ -2,6 +2,7 @@
 
 import { createRequire } from "module";
 import { checkForUpdate } from "./utils/update-check.js";
+import { registerStarPromptOnExit } from "./cli/star-prompt.js";
 
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json") as { version: string };
@@ -95,6 +96,8 @@ function printUsage(): void {
     npx guardvibe init claude
     npx guardvibe hook install
     npx guardvibe ci github
+
+  Provided AS IS under Apache-2.0, without warranty. Findings are not guaranteed to be complete; you are responsible for your code.
 `);
 }
 
@@ -127,6 +130,9 @@ async function main(): Promise<void> {
 
   const command = args[0];
   const subArgs = args.slice(1);
+
+  // One-time GitHub star prompt after human-readable interactive runs (stderr only).
+  registerStarPromptOnExit(args);
 
   if (command === "init") {
     const { runInit } = await import("./cli/init.js");

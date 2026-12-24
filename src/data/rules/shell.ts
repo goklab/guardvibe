@@ -36,7 +36,7 @@ export const shellRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "rm -rf on root or system directories can destroy the entire filesystem.",
-    pattern: /rm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+(?:\/\s|\/\*|\/etc|\/usr|\/var|\/home|\/boot|\/sys|\/proc|\$\{?\w*\}?\s*\/)/gi,
+    pattern: /rm\s+-[a-qs-zA-QS-Z]*r[a-eg-zA-EG-Z]*f[a-zA-Z]*\s+(?:\/\s|\/\*|\/etc|\/usr|\/var|\/home|\/boot|\/sys|\/proc|\$\{?\w*\}?\s*\/)/gi,
     languages: ["shell"],
     fix: "Never rm -rf system directories. Use safeguards: check variables are non-empty before deletion.",
     fixCode:

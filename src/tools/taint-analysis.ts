@@ -26,7 +26,7 @@ const TAINT_SOURCES = [
   // Only treat new URL(...) as tainted when req/request appears in the FIRST argument (path).
   // The second argument (base) only contributes the origin — when the first arg is a literal
   // string like "/verified", the resolved path is fixed regardless of the base.
-  { pattern: /new\s+URL\s*\(\s*[^,)]*?(?:req|request)/g, type: "url-input" },
+  { pattern: /new\s+URL\s*\([^,)]*?(?:req|request)/g, type: "url-input" },
   { pattern: /(?:event|e)\.(?:target|currentTarget)\.(?:value|textContent|innerHTML)/g, type: "dom-input" },
 ];
 

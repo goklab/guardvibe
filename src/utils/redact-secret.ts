@@ -25,8 +25,9 @@ export function redactSecret(value: string): string {
 
 /** Redact the value side of a `KEY=value` / `KEY: value` assignment, if present. */
 export function redactSecretAssignment(line: string): string {
-  const match = line.match(/^(\s*[A-Za-z_][\w.-]*\s*[=:]\s*)(['"]?)(.*)\2\s*$/);
+  const match = line.trimEnd().match(/^(\s*[A-Za-z_][\w.-]*\s*[=:]\s*)(?:(['"])(.*)\2|(\S.*))?$/);
   if (!match) return redactSecret(line);
-  const [, key, quote, rawValue] = match;
+  const [, key, quote = "", quotedVal, bareVal] = match;
+  const rawValue = quotedVal ?? bareVal ?? "";
   return `${key}${quote}${redactSecret(rawValue)}${quote}`;
 }

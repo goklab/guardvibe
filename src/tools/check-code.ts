@@ -1,6 +1,7 @@
 import { basename } from "path";
 import { owaspRules, type SecurityRule } from "../data/rules/index.js";
 import { loadConfig } from "../utils/config.js";
+import { customAuthGuardPattern } from "./auth-coverage.js";
 import { loadIgnoreFile, isIgnored } from "../utils/ignore.js";
 import { securityBanner } from "../utils/banner.js";
 import { looksMinified } from "../utils/constants.js";
@@ -244,13 +245,13 @@ function hasAuthGuardPattern(code: string): boolean {
   // Pattern 1: destructured result checked with early return/throw
   // e.g., const { userId } = await xxx(); if (!userId) return;
   // e.g., const { error } = await xxx(); if (error) return error;
-  if (/(?:const|let)\s+\{[^}]*\}\s*=\s*await\s+\w+\s*\([^)]*\)\s*;?\s*\n\s*if\s*\(\s*!?\w+/.test(code)) {
+  if (/(?:const|let)\s+\{[^}]*\}\s*=\s*await\s+\w+\s*\([^)]*\)(?:[ \t]*;[ \t]*|[ \t]*)\r?\n[ \t]*if\s*\(\s*!?\w+/.test(code)) {
     if (/if\s*\([^)]*\)\s*(?:return|throw)\b/.test(code)) return true;
   }
 
   // Pattern 2: result assigned then checked
   // e.g., const session = await xxx(); if (!session) return;
-  if (/(?:const|let)\s+\w+\s*=\s*await\s+\w+\s*\([^)]*\)\s*;?\s*\n\s*if\s*\(\s*!\w+/.test(code)) {
+  if (/(?:const|let)\s+\w+\s*=\s*await\s+\w+\s*\([^)]*\)(?:[ \t]*;[ \t]*|[ \t]*)\r?\n[ \t]*if\s*\(\s*!\w+/.test(code)) {
     return true;
   }
 
@@ -288,11 +289,11 @@ function hasRoleCheckPattern(code: string): boolean {
   // Destructured role check: const { role } = ...; if (role !== "admin")
   if (/\brole\b[\s\S]{0,100}?(?:!==|===)\s*["']/i.test(code)) return true;
   // Import + call of admin/role guard function (requireAdmin, requireRole, checkAdmin, etc.)
-  if (/import\s+.*(?:requireAdmin|requireRole|checkAdmin|isAdmin|verifyAdmin|assertAdmin)\b/i.test(code) &&
+  if (/import\s+(?:\S[^\n]*)?(?:requireAdmin|requireRole|checkAdmin|isAdmin|verifyAdmin|assertAdmin)\b/i.test(code) &&
       /(?:requireAdmin|requireRole|checkAdmin|isAdmin|verifyAdmin|assertAdmin)\s*\(/i.test(code)) return true;
   // await requireAdmin() with error check pattern (naming-agnostic admin guard)
   // guardvibe-ignore VG153 — dotted-identifier path matcher; dot-anchored segments make backtracking linear
-  if (/await\s+(?:\w+\.)*\w*(?:Admin|admin)\w*\s*\([^)]*\)\s*;?\s*\n\s*if\s*\(/i.test(code)) return true;
+  if (/await\s+[\w.]{0,120}admin\w{0,40}\s*\([^)]{0,200}\)(?:[ \t]*;[ \t]*|[ \t]*)\r?\n[ \t]*if\s*\(/i.test(code)) return true;
   return false;
 }
 
@@ -398,25 +399,25 @@ export function analyzeCode(
   // These detect BOTH inline usage AND imported utility functions
   const codeHasSanitization =
     /(?:DOMPurify\.sanitize|sanitize(?:Html|HTML)|xss\s*\(|purify\s*\(|escapeHtml|sanitizeHtml)\s*\(/i.test(code) ||
-    /import\s+.*(?:sanitize|DOMPurify|escapeHtml|purify|xss)\b/i.test(code);
+    /import\s+(?:\S[^\n]*)?(?:sanitize|DOMPurify|escapeHtml|purify|xss)\b/i.test(code);
   const codeHasUrlValidation =
     /(?:(?:validate|verify|check|safe|allowed)(?:Url|URL|Uri|URI|Fetch)(?:Url)?|(?:ALLOWED_(?:HOSTS|URLS|ORIGINS|DOMAINS))|(?:allowlist|whitelist|safelist)[\s\S]{0,50}?(?:includes|has|match))/i.test(code) ||
-    /import\s+.*(?:validateUrl|validateFetchUrl|urlValidat|safeUrl|allowedUrl)/i.test(code);
+    /import\s+(?:\S[^\n]*)?(?:validateUrl|validateFetchUrl|urlValidat|safeUrl|allowedUrl)/i.test(code);
   const codeHasUuidFilename =
     /(?:randomUUID|nanoid|uuidv4|v4\s*\(\)|crypto\.randomUUID)\s*\(/i.test(code) ||
-    /import\s+.*(?:sanitizeFilename|sanitizeUploadFilename|safeFilename)/i.test(code);
+    /import\s+(?:\S[^\n]*)?(?:sanitizeFilename|sanitizeUploadFilename|safeFilename)/i.test(code);
   const codeHasCronVerification =
     /(?:verify|validate|check)(?:Cron|Secret|Auth|Signature)\s*\(/i.test(code) ||
-    /import\s+.*(?:verifyCron|cronAuth|validateCron|checkCron)/i.test(code);
+    /import\s+(?:\S[^\n]*)?(?:verifyCron|cronAuth|validateCron|checkCron)/i.test(code);
   const codeHasRedirectValidation =
     /(?:sanitize|validate|verify|check|safe|allowed)(?:Redirect|RedirectUrl|CallbackUrl)\s*\(/i.test(code) ||
-    /import\s+.*(?:sanitizeRedirect|validateRedirect|safeRedirect)/i.test(code);
+    /import\s+(?:\S[^\n]*)?(?:sanitizeRedirect|validateRedirect|safeRedirect)/i.test(code);
   const isMigrationFile = filePath ? /(?:\/(?:migrations?|migrate|drizzle|seeds?|fixtures)\/|supabase\/migrations\/)/i.test(filePath) : false;
   const isSqlSchemaFile = filePath ? /(?:schema|migration|seed|ddl|init).*\.sql$/i.test(filePath) : false;
-  const isReactNative = /(?:react-native|from\s+['"]react-native['"]|from\s+['"]expo|import\s+.*\bexpo\b)/i.test(code);
+  const isReactNative = /(?:react-native|from\s+['"]react-native['"]|from\s+['"]expo|import\s+(?:\S[^\n]*)?\bexpo\b)/i.test(code);
   const codeHasTimingSafeEqual = /(?:timingSafeEqual|timing.?safe|constant.?time)/i.test(code);
   const codeHasFilenameSanitization =
-    /(?:\.replace\s*\(\s*\/\[?\^?[a-z0-9\\-_\]]*\]?\/?[gi]*\s*,|sanitize(?:File|Name|Path)|safeName|cleanName)/i.test(code) ||
+    /(?:\.replace\s*\(\s*\/\[?\^?[a-z0-9_\\-]*\]?\/[gi]*\s*,|sanitize(?:File|Name|Path)|safeName|cleanName)/i.test(code) ||
     /(?:Date\.now\(\)|timestamp|uuid|nanoid|crypto\.randomUUID)[\s\S]{0,80}?\.\s*(?:ext|split|pop)/i.test(code);
   const codeHasAuthSession =
     /(?:supabase\.auth\.getUser|supabase\.auth\.getSession|getServerSession|auth\(\)|getSession\(\)|currentUser\(\))/i.test(code);
@@ -428,7 +429,7 @@ export function analyzeCode(
   // a file had many fetch sites.
   const literalUrlVars = new Set<string>();
   if (/\bhttps?:\/\//.test(code)) {
-    const literalUrlAssignRe = /\b(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*(?::\s*[\w<>[\]| ]+)?\s*=\s*["'`]https?:\/\//g;
+    const literalUrlAssignRe = /\b(?:const|let|var)\s+([a-zA-Z_$][\w$]*)(?:\s*:\s*[\w<>[\]|]+)?\s*=\s*["'`]https?:\/\//g;
     let lit: RegExpExecArray | null;
     while ((lit = literalUrlAssignRe.exec(code)) !== null) literalUrlVars.add(lit[1]);
   }
@@ -444,8 +445,8 @@ export function analyzeCode(
 
   // Config: check custom auth function names from .guardviberc
   if (!codeHasAuthGuard && config.authFunctions && config.authFunctions.length > 0) {
-    const customPattern = new RegExp(`(?:${config.authFunctions.join("|")})\\s*\\(`, "i");
-    if (customPattern.test(code)) codeHasAuthGuard = true;
+    const customPattern = customAuthGuardPattern(config.authFunctions);
+    if (customPattern && customPattern.test(code)) codeHasAuthGuard = true;
   }
 
   // Line numbers inside multi-line /* */ block comments — computed once per file
@@ -552,8 +553,8 @@ export function analyzeCode(
     // and named middleware vars matching limiter naming conventions.
     if (rateLimitRuleIds.has(rule.id)) {
       const hasGlobalRateLimit =
-        /(?:app|router)\.use\s*\(\s*(?:[^,)]*,\s*)?(?:rateLimit|slowDown|expressRateLimit|expressSlowDown|RateLimit|Throttle|throttle)\s*\(/i.test(code) ||
-        /(?:app|router)\.use\s*\(\s*(?:[^,)]*,\s*)?\w*(?:[Ll]imiter|[Tt]hrottle|[Rr]ate[Ll]imit|[Ss]low[Dd]own|[Bb]rute)\w*\s*\)/.test(code);
+        /(?:app|router)\.use\s*\((?:[^,)]*,)?\s*(?:rateLimit|slowDown|expressRateLimit|expressSlowDown|RateLimit|Throttle|throttle)\s*\(/i.test(code) ||
+        /(?:app|router)\.use\s*\((?:[^,)]*,)?\s*\w*(?:[Ll]imiter|[Tt]hrottle|[Rr]ate[Ll]imit|[Ss]low[Dd]own|[Bb]rute)\w*\s*\)/.test(code);
       if (hasGlobalRateLimit) continue;
       // Per-route Next.js / Server Action pattern: file imports a rate-limiter factory and
       // uses `.check(`/`.limit(` at call sites. Common in App Router route handlers and
@@ -772,7 +773,7 @@ export function analyzeCode(
     if (rule.id === "VG105") {
       const usesJwtLib = /(?:jsonwebtoken|jose|jwt\.verify|jwt\.sign|jwt\.decode)\b/i.test(code);
       const usesHmac = /(?:createHmac|hmac|crypto\.subtle\.sign|crypto\.sign)/i.test(code);
-      const importsCustomTokenLib = /import\s+.*(?:verifyToken|validateToken|checkToken|decodeToken)\b.*from\s+["'].*(?:token|auth|hmac)/i.test(code);
+      const importsCustomTokenLib = /import\s+(?:\S[^\n]*)?(?:verifyToken|validateToken|checkToken|decodeToken)\b[^\n]*from\s+["'][^"'\n]*(?:token|auth|hmac)/i.test(code);
       if (!usesJwtLib && (usesHmac || importsCustomTokenLib)) continue;
     }
 
@@ -839,7 +840,7 @@ export function analyzeCode(
     // Skip VG430 (Supabase anon key on server) when file properly separates client/server
     // or is a React Native/mobile client (anon key with AsyncStorage is correct pattern)
     if (rule.id === "VG430") {
-      const hasServiceRole = /(?:SUPABASE_SERVICE_ROLE|service_role|serviceRole)/i.test(code);
+      const hasServiceRole = /(?:SUPABASE_SERVICE_ROLE|SUPABASE_SECRET_KEY|service_role|serviceRole)/i.test(code);
       const hasClientServer = /(?:createClient|createServerClient|createBrowserClient)/i.test(code) && hasServiceRole;
       if (hasClientServer) continue;
       const isMobileClient = isReactNative || /AsyncStorage/i.test(code) || /EXPO_PUBLIC_/i.test(code);
@@ -853,7 +854,7 @@ export function analyzeCode(
     // Naming variants covered: createServerClient (Supabase docs), createServerSupabaseClient,
     // createServiceClient / createServiceRoleClient (common project conventions),
     // createAdminClient (Clerk-adjacent and DIY).
-    if (rule.id === "VG448" && /(?:SUPABASE_SERVICE_ROLE|service_role|createServerSupabaseClient|createServerClient|createService(?:Role)?Client|createAdminClient|createServiceSupabase)/i.test(code)) continue;
+    if (rule.id === "VG448" && /(?:SUPABASE_SERVICE_ROLE|SUPABASE_SECRET_KEY|service_role|createServerSupabaseClient|createServerClient|createService(?:Role)?Client|createAdminClient|createServiceSupabase)/i.test(code)) continue;
 
     // VG872/VG873 legitimate package filtering is handled at match level below
 
@@ -949,8 +950,9 @@ export function analyzeCode(
         const varMatch = match[0].match(/\(\s*(\w+)/);
         if (varMatch) {
           const varName = varMatch[1];
+          const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           const literalAssign = new RegExp(
-            `\\b(?:const|let|var)\\s+${varName}\\s*(?::\\s*[\\w<>\\[\\],\\s]+\\s*)?=\\s*(?:"[^"]*"|'[^']*'|\`[^\`$]*\`)\\s*;?`,
+            "(?<![\\w$])(?:const|let|var)\\s+" + escapedVarName + "(?:\\s*:\\s*[\\w<>\\[\\],](?:[\\w<>\\[\\],\\s]{0,118}[\\w<>\\[\\],])?)?\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|`[^`$]*`)\\s*;?",
           );
           if (literalAssign.test(code)) continue;
         }
@@ -969,7 +971,8 @@ export function analyzeCode(
         if (looksMinified(code)) continue;
         const v = match[0].match(/\(\s*([A-Za-z_$]\w*)\s*[,)]/)?.[1];
         if (v) {
-          const safeOrigin = new RegExp(`\\b${v}\\s*=\\s*(?:["'\\\`]https?:\\/\\/|process\\.env\\b)`);
+          const escapedV = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const safeOrigin = new RegExp("(?<![\\w$])" + escapedV + "\\s*=\\s*(?:[\"'`]https?:\\/\\/|process\\.env\\b)");
           if (safeOrigin.test(code)) continue;
         }
       }
@@ -1060,7 +1063,7 @@ export function analyzeCode(
         const msgPair = matchedLine.match(/\b([A-Za-z_][A-Za-z0-9_]*)\s*[:=]\s*["']([^"']{3,})["']/);
         if (msgPair
           && /(?:message|msg|error|\berr\b|label|title|hint|text|placeholder|description|tooltip|notice|warning|caption|heading|prompt|copy)/i.test(msgPair[1])
-          && /^[A-Za-z][A-Za-z .,!?'’()-]*\s[A-Za-z .,!?'’()-]+$/.test(msgPair[2])) continue;
+          && /^[A-Za-z][A-Za-z.,!?'’()-]*\s+[A-Za-z.,!?'’()-][A-Za-z .,!?'’()-]*$/.test(msgPair[2])) continue;
       }
 
       // VG514 (Docker Compose Hardcoded Secret): the match spans the `environment:` block,
@@ -1134,7 +1137,7 @@ export function analyzeCode(
           // — the interpolation produces only `?` positional placeholders, values pass via the
           // params array. Inherently parameterized; not injectable.
           const allPlaceholderGen = interps.length > 0 && interps.every(s =>
-            /\.map\s*\(\s*\(?[\w,\s]*\)?\s*=>\s*["']\?["']/.test(s) || /^\$\{\s*["']\?["']\s*\}$/.test(s));
+            /\.map\s*\(\s*(?:\([\w,\s]{0,80}\)|\w{1,40})\s*=>\s*["']\?["']/.test(s) || /^\$\{\s*["']\?["']\s*\}$/.test(s));
           if ((isParameterized && allSafe) || allPlaceholderGen) continue;
         }
       }
@@ -1159,7 +1162,8 @@ export function analyzeCode(
           const varName = varMatch[1];
           // Detect: `const NAME = [` (literal array) or `const NAME: SomeType = [`. The array
           // can span multiple lines so just check for the `[` on the assignment.
-          const declRe = new RegExp(`(?:const|let|var)\\s+${varName}\\s*(?::\\s*[\\w<>[\\],\\s|.]+)?\\s*=\\s*\\[`);
+          const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const declRe = new RegExp("(?:const|let|var)\\s+" + escapedVarName + "(?:\\s*:\\s*[\\w<>[\\],|.](?:[\\w<>[\\],\\s|.]{0,118}[\\w<>[\\],|.])?)?\\s*=\\s*\\[");
           if (declRe.test(code)) continue;
         }
         // Property-access shapes that defeat single-identifier matching:
@@ -1237,7 +1241,7 @@ export function analyzeCode(
       // already been escaped/sanitized (e.g. `escapedElement`, `safeQuery`, `sanitizedInput`).
       if (rule.id === "VG126") {
         const matchedLine = lines[lineNumber - 1] ?? "";
-        if (/\bnew\s+RegExp\s*\(\s*(?:escaped|escape\w*|sanitized|sanitiz\w*|safe[A-Z_]\w*|validated)\w*\b/.test(matchedLine)) continue;
+        if (/\bnew\s+RegExp\s*\(\s*(?:escaped|escape|sanitized|sanitiz|safe[A-Z_]|validated)\w*\b/.test(matchedLine)) continue;
       }
 
       // VG1009 (Supabase ilike/like Pattern Injection): skip when the interpolated variable
@@ -1261,7 +1265,7 @@ export function analyzeCode(
       if (rule.id === "VG010") {
         const matchedLine = lines[lineNumber - 1] ?? "";
         const isHttpClientCall = /(?:this\.)?(?:http|httpClient|httpService|api|client)\.(?:get|post|put|delete|patch|head|options)\s*\(/i.test(matchedLine);
-        const importsHttpClient = /from\s+['"]@angular\/common\/http['"]/i.test(code) || /import\s+.*HttpClient/i.test(code);
+        const importsHttpClient = /from\s+['"]@angular\/common\/http['"]/i.test(code) || /import\s+(?:\S[^\n]*)?HttpClient/i.test(code);
         const fileIsAngularService = filePath ? /\.(?:service|component|directive|pipe|guard|resolver|interceptor)\.ts$/i.test(filePath) : false;
         if (isHttpClientCall && (importsHttpClient || fileIsAngularService)) continue;
         // Also skip when matched call has no SQL keyword anywhere on the line — covers fetch/axios template-literal URLs.
@@ -1314,8 +1318,8 @@ export function analyzeCode(
       // developer-controlled.
       if (rule.id === "VG012") {
         const matchedLine = lines[lineNumber - 1] ?? "";
-        if (/\.\w+\s*=\s*"[^"\n]*"\s*;?\s*$/.test(matchedLine) && /\.innerHTML\s*=/.test(matchedLine)) continue;
-        if (/\.\w+\s*=\s*'[^'\n]*'\s*;?\s*$/.test(matchedLine) && /\.innerHTML\s*=/.test(matchedLine)) continue;
+        if (/\.\w+\s*=\s*"[^"\n]*"(?:\s*;\s*|\s*)$/.test(matchedLine) && /\.innerHTML\s*=/.test(matchedLine)) continue;
+        if (/\.\w+\s*=\s*'[^'\n]*'(?:\s*;\s*|\s*)$/.test(matchedLine) && /\.innerHTML\s*=/.test(matchedLine)) continue;
       }
 
       // Skip VG010/VG123 (SQL injection family) on jsforce SOQL calls. SOQL has
@@ -1357,7 +1361,7 @@ export function analyzeCode(
         const matched = match[0];
         if (/\bin\s*:\s*\[/i.test(matched)) continue; // where: { x: { in: [...] } }
         if (/\bin\s*:\s*[a-zA-Z_$]/i.test(matched)) continue; // where: { x: { in: someArray } } — variable-spread is also caller-bounded
-        if (/\b(?:id|[a-zA-Z]+Id)\s*:\s*\{?\s*in\s*:/i.test(matched)) continue; // where: { partnerId: { in: ids } }
+        if (/\b(?:id|[a-zA-Z]+Id)\s*:\s*(?:\{\s*)?in\s*:/i.test(matched)) continue; // where: { partnerId: { in: ids } }
         if (/\b(?:id|[a-zA-Z]+Id)\s*:\s*[a-zA-Z_$]/i.test(matched)) continue; // where: { id: someVar }
         if (/\b(?:id|[a-zA-Z]+Id)\s*[,}]/i.test(matched)) continue; // where: { userId } shorthand
       }

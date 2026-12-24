@@ -136,7 +136,7 @@ export function parseDeepScanResult(response: string): DeepScanFinding[] {
   let jsonStr = response.trim();
 
   // Extract JSON from markdown code block
-  const codeBlockMatch = /```(?:json)?\s*\n?([\s\S]*?)\n?```/.exec(jsonStr);
+  const codeBlockMatch = /```(?:json)?([\s\S]*?)```/.exec(jsonStr);
   if (codeBlockMatch) {
     jsonStr = codeBlockMatch[1].trim();
   }
@@ -226,6 +226,7 @@ export async function callLLM(prompt: string, options: CallLLMOptions = {}): Pro
   if (anthropicKey) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      signal: AbortSignal.timeout(60_000),
       headers: {
         "Content-Type": "application/json",
         "x-api-key": anthropicKey,
@@ -249,6 +250,7 @@ export async function callLLM(prompt: string, options: CallLLMOptions = {}): Pro
   if (openaiKey) {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
+      signal: AbortSignal.timeout(60_000),
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${openaiKey}`,

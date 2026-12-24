@@ -25,7 +25,7 @@ export const supplyChainRules: SecurityRule[] = [
     description:
       "actions/checkout with persist-credentials enabled (default: true) leaves Git credentials on the runner. Third-party actions in later steps can push to your repository.",
     pattern:
-      /uses:\s*actions\/checkout@[\s\S]{0,200}?uses:\s*(?!actions\/)[^\s]+@/g,
+      /uses:\s*actions\/checkout@(?:(?!persist-credentials:\s*false)[\s\S]){0,200}?uses:\s*(?!actions\/)[^\s]+@/g,
     languages: ["yaml"],
     fix: "Add persist-credentials: false to actions/checkout when using third-party actions.",
     fixCode:

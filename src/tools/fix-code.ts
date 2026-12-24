@@ -108,7 +108,7 @@ function generatePatch(finding: Finding, sourceLine: string): string | undefined
   // --- Hardcoded credentials / secrets -> env var ---
   if (["VG001", "VG062", "VG060", "VG506", "VG514", "VG517", "VG603",
        "VG621", "VG626", "VG651", "VG665", "VG677"].includes(rule.id)) {
-    const match = /(\w+)\s*[:=]\s*['"][^'"]+['"]/.exec(sourceLine);
+    const match = /\b(\w{1,64})\s*[:=]\s*['"][^'"]{1,500}['"]/.exec(sourceLine);
     if (match) {
       const varName = match[1];
       const envName = varName.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
@@ -217,7 +217,7 @@ function generatePatch(finding: Finding, sourceLine: string): string | undefined
 
   // --- Supabase service key exposure ---
   if (rule.id === "VG441") {
-    return "// Client: supabase = createClient(url, NEXT_PUBLIC_SUPABASE_ANON_KEY)\n// Server: supabase = createClient(url, SUPABASE_SERVICE_ROLE_KEY)";
+    return "// Client: supabase = createClient(url, NEXT_PUBLIC_SUPABASE_ANON_KEY)\n// Server: supabase = createClient(url, SUPABASE_SECRET_KEY)  // or the legacy SUPABASE_SERVICE_ROLE_KEY";
   }
 
   // --- Stripe price client-side ---
@@ -346,7 +346,7 @@ function generateStructuredEdit(
   // --- Hardcoded credentials → env var ---
   if (["VG001", "VG062", "VG060", "VG506", "VG514", "VG517", "VG603",
        "VG621", "VG626", "VG651", "VG665", "VG677"].includes(rule.id)) {
-    const m = /(\w+)\s*[:=]\s*['"][^'"]+['"]/.exec(sourceLine);
+    const m = /\b(\w{1,64})\s*[:=]\s*['"][^'"]{1,500}['"]/.exec(sourceLine);
     if (m) {
       const envName = m[1].replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
       return {
@@ -422,8 +422,8 @@ function generateStructuredEdit(
   }
 
   // --- VG1033: append maxSteps to single-line generateText/etc tool call ---
-  if (rule.id === "VG1033" && /(?:generateText|streamText|generate|streamObject|invoke|run)\s*\(\s*\{[^}]*\btools\s*:/.test(sourceLine) && /\}\s*\)\s*;?\s*$/.test(sourceLine)) {
-    const newText = sourceLine.replace(/(\})(\s*\)\s*;?\s*)$/, ", maxSteps: 8 $1$2");
+  if (rule.id === "VG1033" && /(?:generateText|streamText|generate|streamObject|invoke|run)\s*\(\s*\{[^}]*\btools\s*:/.test(sourceLine) && /\}\s*\)(?:\s*;\s*|\s*)$/.test(sourceLine)) {
+    const newText = sourceLine.replace(/(\})(\s*\)(?:\s*;\s*|\s*))$/, ", maxSteps: 8 $1$2");
     if (newText !== sourceLine) {
       return { startLine: line, endLine: line, oldText: sourceLine, newText };
     }
@@ -439,7 +439,7 @@ function generateStructuredEdit(
 
   // --- VG1031: AI message via raw-HTML React prop → ReactMarkdown ---
   if (rule.id === "VG1031") {
-    const RAW_HTML_PROP_RE = new RegExp("(<\\w+)\\s+" + "dangerously" + "SetInnerHTML\\s*=\\s*\\{\\{\\s*__html\\s*:\\s*([^}]+?)\\s*\\}\\}\\s*(\\/?)>");
+    const RAW_HTML_PROP_RE = new RegExp("(<\\w+)\\s+" + "dangerously" + "SetInnerHTML\\s*=\\s*\\{\\{\\s*__html\\s*:\\s*([^\\s}][^}]*)\\}\\}\\s*(\\/?)>");
     const m = sourceLine.match(RAW_HTML_PROP_RE);
     if (m) {
       const inner = m[2].trim();

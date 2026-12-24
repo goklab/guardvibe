@@ -2,6 +2,9 @@ name: False Positive Report
 description: Report a rule that triggers on safe code
 labels: ["false-positive"]
 body:
+  - type: markdown
+    attributes:
+      value: "⚠️ Do not report security vulnerabilities in public issues. See [SECURITY.md](https://github.com/goklab/guardvibe/security/policy)."
   - type: input
     id: rule-id
     attributes:

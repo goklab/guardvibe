@@ -128,7 +128,7 @@ export function stripCommentsAndTemplates(src: string): string {
 const STMT_FROM = /^\s*(?:import|export)\b[^'";]*?\bfrom\s+['"]([^'"]+)['"]/gm;
 const STMT_BARE = /^\s*import\s+['"]([^'"]+)['"]/gm;
 const STMT_DYN = /^\s*(?:await\s+)?import\s*\(\s*['"]([^'"]+)['"]\s*\)/gm;
-const STMT_REQUIRE = /^\s*(?:(?:const|let|var)\s+[^=\n]+=\s*)?require\s*\(\s*['"]([^'"]+)['"]\s*\)/gm;
+const STMT_REQUIRE = /^\s*(?:(?:const|let|var)\s+[^\s=\n][^=\n]*=\s*)?require\s*\(\s*['"]([^'"]+)['"]\s*\)/gm;
 
 /** Is this specifier a path alias (tsconfig paths) rather than a real package? */
 function isPathAlias(spec: string): boolean {
