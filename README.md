@@ -45,7 +45,7 @@ Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commi
 - **🎯 Deterministic, not probabilistic.** Same code = same result, every run (content-hashed). Your AI guesses; GuardVibe doesn't.
 - **🗺️ Sees the whole repo.** Cross-file taint + auth-coverage across every route — catches the unprotected endpoint your agent's narrow context missed.
 - **🔍 An independent second pair of eyes.** The thing that wrote the code can't review itself. GuardVibe is the outside checker on AI-written code — in the loop *while* your AI codes (real-time edit hook), not after.
-- **⬅️ NEW: Starts before the first line of code.** Every scanner on earth — including your agent reviewing itself — acts *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. The vulnerability is prevented, not caught. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
+- **⬅️ NEW: Starts before the first line of code.** Every scanner on earth — including your agent reviewing itself — acts *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. This helps reduce common security issues before code is written. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
 
 **The security MCP built for vibe coding.** 750 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
 
@@ -165,7 +165,11 @@ GuardVibe takes supply chain security seriously:
 - **Minimal CI permissions** — GitHub Actions workflows use `permissions: contents: read` only
 - **Minimal, fully-audited runtime dependencies** — only three direct dependencies: the MCP SDK, Zod, and the TypeScript compiler (used for AST-based dataflow analysis). Zod and TypeScript are zero-sub-dependency, pure-JS packages. The MCP SDK pulls a small set of widely-used, audited transitive packages (e.g. `express`, `cors`, `ajv`) for its optional HTTP transport — GuardVibe itself runs over stdio. No native bindings anywhere in the tree, and all code analysis runs 100% locally and offline
 
-To report a vulnerability, please email info@goklab.com or open a GitHub issue.
+To report a vulnerability privately, use [GitHub Private Vulnerability Reporting](https://github.com/goklab/guardvibe/security/advisories/new) or email info@goklab.com. Please do not open public issues for security vulnerabilities.
+
+## Disclaimer
+
+GuardVibe is free, volunteer-maintained, open-source software provided under the Apache-2.0 license on an "AS IS" basis, without warranties of any kind, and its maintainers accept no liability. GuardVibe is an assistive scanner; it does not replace a security audit or professional security review, and the accuracy or completeness of its results is not guaranteed.
 
 ## License
 
