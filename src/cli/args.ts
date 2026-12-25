@@ -73,6 +73,11 @@ export function shouldFail(result: string, failOn: string): boolean {
   // Try JSON format first
   try {
     const parsed = JSON.parse(result);
+    if (parsed.version === "2.1.0" && Array.isArray(parsed.runs)) {
+      return parsed.runs.some((run: { results: { properties: { severity: string } }[] }) =>
+        run.results.some(f => failLevels.includes(f.properties.severity))
+      );
+    }
     if (parsed.summary) {
       return failLevels.some(level => (parsed.summary[level] ?? 0) > 0);
     }

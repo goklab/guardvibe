@@ -104,6 +104,8 @@ npx guardvibe ci github              # Generate GitHub Actions workflow
 # Pre-commit / CI
 npx guardvibe-scan                   # Scan staged files (for pre-commit)
 npx guardvibe-scan --format sarif --output results.sarif  # CI mode
+npx guardvibe diff origin/main --format sarif --fail-on high --output pr.sarif
+npx guardvibe scan --staged --format sarif --output staged.sarif
 
 # Options (scan commands)
 #   --format <type>     scan / diff: markdown|json|sarif
@@ -117,6 +119,19 @@ npx guardvibe-scan --format sarif --output results.sarif  # CI mode
 #       critical by DEFAULT; scan and diff are reports (exit 0) unless --fail-on is passed
 #   --full              Bypass response-size caps (50 JSON / 30 markdown / 200-file taint)
 ```
+
+### SARIF for Git changes
+
+Use `diff` with a locally available base ref to report added lines in the working
+tree. Use `scan --staged` for the Git index, including partially staged files.
+Both commands accept `--all-lines` to include existing findings in the selected
+files. An empty selection still produces a SARIF 2.1.0 report.
+
+The CLI writes the report even when `--fail-on` makes the command exit 1.
+In GitHub Actions, run the upload step with `if: always()` so reviewers can see
+the findings. Each result preserves the original GuardVibe severity in
+`properties.severity` because SARIF maps both high and critical to `error`.
+Use `--fail-on none` for report-only operation.
 
 ## Prompt-Level Security (Shift Left)
 
