@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.102.0] - 2026-12-25
+## [3.102.1] - 2026-12-25
 
 ### Fixed — end-to-end scan, MCP, and CLI quality
 

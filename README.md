@@ -76,7 +76,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
-- **v3.102.0** — directory taint scanning (`scan .` / `scan_directory`) catches SSRF and path traversal, `scan .` exits 1 on critical findings, safe MCP auth exact edits, shorter MCP tool descriptions, and `doctor` secret checks
+- **v3.102.1** — directory taint scanning (`scan .` / `scan_directory`) catches SSRF and path traversal, `scan .` exits 1 on critical findings, safe MCP auth exact edits, shorter MCP tool descriptions, and `doctor` secret checks
 - **v3.101.0** — unzipper 0.12.4 and webpack-dev-middleware 7.4.5 residual vulnerable windows, OpenClaw December 2026 advisory cluster, chrome-devtools-axi local bridge DNS rebinding rules
 - **v3.100.0** — Supabase new secret key (`sb_secret_…`, `SUPABASE_SECRET_KEY`) detection in client code, admin-client imports and committed `.env` files; `getClaims()` advice; one-time CLI star prompt
 - **v3.99** — pnpm v12 global virtual store path traversal, domutils CPU/memory exhaustion DoS, axios fetch-adapter signal cleanup DoS, es-toolkit template option code injection, snowflake-sdk workload identity token exposure rules
