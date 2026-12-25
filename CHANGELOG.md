@@ -5,6 +5,25 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed — end-to-end scan, MCP, and CLI quality
+
+- Directory scans (`scan .` / `scan_directory`) now run taint analysis and `.env` secret detection, so SSRF and path traversal are reported on the default project scan.
+- `scan .` exits 1 on critical findings by default, matching `--help`, `check`, and `scan --staged`.
+- MCP `scan_file` `format=agent` exact edits insert auth as the first statement inside the route handler and choose Supabase, Clerk, Auth.js, or Express snippets from project context. Module-level auth snippets no longer silence VG420.
+- VG010 no longer labels `exec(` command injection as SQL injection.
+- `check .env` and `scan .` report dotenv secrets; `doctor` no longer reports Clean when project secrets are present.
+- VG002 and auth-coverage skip inherently public endpoints and pages (login, signup, webhook, health, homepage).
+- Unlisted well-known packages are reported as missing dependencies at medium severity instead of high-severity slopsquat alerts.
+- `.guardvibe/stats.json` is written only at the project root.
+- Audit text output lists section findings and no longer refers to missing `sectionFindings above`. Duplicate secret findings on the same line are collapsed; dependency CVEs are summarized per package.
+- MCP `tools/list` descriptions are shorter, imperative wording is reduced, and tools include `readOnlyHint` / `idempotentHint` annotations. All 39 tool names remain for compatibility.
+- `init gemini` writes project-local `.gemini/settings.json` unless `--global` is passed. MCP config files are no longer added to `.gitignore` unless `--gitignore` is passed.
+- CLI and MCP directory scans report the same rule count.
+- IDOR/BOLA findings and `secure_prompt` recommend ownership checks (`user.id === resource.ownerId` / RLS).
+- `--help` documents `scan --staged`. Bare stdio invocation notes on stderr that the MCP server is running.
+
 ## [3.101.0] - 2026-12-25
 
 ### Added — 4 rules from daily intel: unzipper, webpack-dev-middleware, openclaw, chrome-devtools-axi (750 → 754 rules)

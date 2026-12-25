@@ -5,6 +5,7 @@ import { formatHostFindings, redactSecrets } from "../server/types.js";
 import { auditMcpConfig } from "./audit-mcp-config.js";
 import { scanHostConfig } from "./scan-host-config.js";
 import { enrichAllRemediations } from "../cli/remediation.js";
+import { scanSecrets } from "./scan-secrets.js";
 
 /**
  * guardvibe_doctor — Unified host hardening scanner
@@ -43,6 +44,9 @@ export function doctor(
 
   // ── Analyzer 3: Permissions (inline scan) ───────────────────────
   scanPermissions(root, doctorConfig, allFindings, allScanned, allSkipped);
+
+  // ── Analyzer 4: Project .env / secret exposure ──────────────────
+  scanProjectSecrets(root, allFindings, allScanned);
 
   // ── Host-Specific Remediation Enrichment ─────────────────────────
   enrichAllRemediations(allFindings);
@@ -137,5 +141,46 @@ function scanPermissions(
         });
       }
     } catch { /* invalid JSON already caught by MCP config scanner */ }
+  }
+}
+
+/**
+ * Doctor is often treated as a project security check. Surface secrets in `.env`
+ * and source so a project with live keys is never reported as Clean.
+ */
+function scanProjectSecrets(
+  root: string,
+  findings: HostFinding[],
+  scannedFiles: string[],
+): void {
+  try {
+    const parsed = JSON.parse(scanSecrets(root, true, "json")) as {
+      findings?: Array<{ provider?: string; severity?: string; file?: string; line?: number; match?: string; fix?: string }>;
+    };
+    for (const f of parsed.findings ?? []) {
+      if (f.provider === ".env not in .gitignore") continue;
+      if (f.provider === "High-Entropy Secret" && !/(?:KEY|TOKEN|SECRET|PASSWORD|PRIVATE|CREDENTIAL)/i.test(f.match ?? "")) {
+        continue;
+      }
+      const file = f.file ?? root;
+      if (!scannedFiles.includes(file)) scannedFiles.push(file);
+      const severity = (f.severity === "critical" || f.severity === "high" || f.severity === "medium" || f.severity === "low")
+        ? f.severity
+        : "high";
+      findings.push({
+        ruleId: `SECRET:${f.provider ?? "unknown"}`,
+        severity,
+        trustState: "suspicious",
+        verdict: "exploitable",
+        confidence: "high",
+        source: "core",
+        file,
+        line: f.line,
+        description: `Secret detected (${f.provider ?? "unknown"})${f.match ? `: ${f.match}` : ""}`,
+        remediation: f.fix ?? "Move the secret to a secrets manager and keep .env out of git.",
+      });
+    }
+  } catch {
+    // Secret scan is best-effort; doctor still reports host findings.
   }
 }

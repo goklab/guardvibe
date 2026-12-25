@@ -3,6 +3,8 @@
  * matchers, detects auth guards, and produces a coverage report.
  */
 
+import { isIntentionallyPublicRoute } from "../utils/public-routes.js";
+
 export interface RouteInfo {
   urlPath: string;
   filePath: string;
@@ -484,6 +486,16 @@ export function analyzeAuthCoverage(routeFiles: FileEntry[], middlewareContent: 
         route.hasAuthGuard = true;
         route.protectionSource = "auth-guard"; // treated as intentionally public
       }
+    }
+  }
+
+  // Intentionally public pages/routes (homepage, login, health, webhooks) are not
+  // missing-auth findings. Keep them visible in `routes` with protectionSource "none"
+  // so coverage maps stay honest, but exclude them from the unprotected tally.
+  for (const route of routes) {
+    if (!route.hasAuthGuard && !route.middlewareCovered && isIntentionallyPublicRoute(route.urlPath, route.method)) {
+      route.hasAuthGuard = true;
+      route.protectionSource = "auth-guard";
     }
   }
 

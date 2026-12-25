@@ -28,7 +28,7 @@ Creates `.cursor/mcp.json` and `.cursorrules` with security rules. Restart Curso
 npx guardvibe init gemini
 ```
 
-Creates `~/.gemini/settings.json` MCP config and `GEMINI.md` security rules.
+Creates project-local `.gemini/settings.json` MCP config and `GEMINI.md` security rules. Pass `--global` to write `~/.gemini/settings.json`.
 
 ### Codex (OpenAI)
 

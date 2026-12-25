@@ -14,6 +14,11 @@ export const EXTENSION_MAP: Record<string, string> = {
   ".toml": "toml", ".json": "json",
 };
 
+/** True for dotenv files that directory walks should include for secret scanning. */
+export function isDotEnvFilename(name: string): boolean {
+  return name === ".env" || name.startsWith(".env.");
+}
+
 /** Maps well-known config filenames to their language/type identifier. */
 export const CONFIG_FILE_MAP: Record<string, string> = {
   "vercel.json": "vercel-config",

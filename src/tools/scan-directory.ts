@@ -1,11 +1,13 @@
 import { createRequire } from "module";
 import { readFileSync, statSync } from "fs";
-import { extname, basename, resolve } from "path";
+import { resolve } from "path";
 import { createHash, randomUUID } from "crypto";
-import { analyzeCode, type Finding } from "./check-code.js";
+import { type Finding } from "./check-code.js";
+import { analyzeFileAtPath } from "./file-security.js";
 import { loadConfig } from "../utils/config.js";
 import type { SecurityRule } from "../data/rules/types.js";
-import { DEFAULT_EXCLUDES, EXTENSION_MAP, CONFIG_FILE_MAP } from "../utils/constants.js";
+import { DEFAULT_EXCLUDES } from "../utils/constants.js";
+import { builtinRules } from "../data/rules/index.js";
 import { walkDirectory } from "../utils/walk-directory.js";
 import { securityBanner } from "../utils/banner.js";
 import { calculateScore, scoreToGrade } from "../utils/scoring.js";
@@ -125,17 +127,7 @@ export function scanDirectory(
       const content = readFileSync(filePath, "utf-8");
       fileHashes[filePath] = hashContent(content);
 
-      const ext = extname(filePath).toLowerCase();
-      let language = EXTENSION_MAP[ext];
-      if (!language && (basename(filePath).startsWith("Dockerfile") || ext === ".dockerfile")) {
-        language = "dockerfile";
-      }
-      if (!language) {
-        language = CONFIG_FILE_MAP[basename(filePath)];
-      }
-      if (!language) continue;
-
-      const findings = analyzeCode(content, language, undefined, filePath, scanRoot, rules);
+      const findings = analyzeFileAtPath(content, filePath, scanRoot, rules);
       if (findings.length > 0) {
         scanResults.push({ path: filePath, findings });
       }
@@ -150,7 +142,7 @@ export function scanDirectory(
     scanId,
     timestamp: new Date().toISOString(),
     guardvibeVersion: GUARDVIBE_VERSION,
-    ruleCount: effectiveRules.length > 0 ? effectiveRules.length : 239,
+    ruleCount: effectiveRules.length > 0 ? effectiveRules.length : builtinRules.length,
     scanDurationMs,
     filesScanned: filePaths.length - skippedFiles.length,
     filesSkipped: skippedFiles.length,
