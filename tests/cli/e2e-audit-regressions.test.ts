@@ -212,6 +212,9 @@ describe("E2E audit regressions", () => {
       "",
     );
     assert.equal(report.unprotectedRoutes, 0);
+    assert.equal(report.routes[0]?.hasAuthGuard, false);
+    assert.equal(report.routes[0]?.protectionSource, "none");
+    assert.equal(report.protectedRoutes, 0);
   });
 
   it("P1: well-known undeclared packages are unlisted dependencies, not high slopsquats", () => {

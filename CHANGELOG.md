@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auth exact edits expand one-line handlers so the guard stays inside the body, and Express snippets use the handler's actual request/response parameter names.
 - `full_audit` keeps every high/critical code finding past the display cap and scores taint/secret findings once. High findings cap the audit score at B/75 and critical findings cap it at C/60, matching `scan .`.
 - Auth exact edits keep destructured route params and return types intact, and an applied Express guard clears VG002.
+- Auth coverage excludes intentionally public routes from the unprotected tally without labeling them as guarded.
 - Coverage uploads now keep only the lcov report, so patch coverage reflects the TypeScript sources.
 
 ## [3.101.0] - 2026-12-25

@@ -492,15 +492,12 @@ export function analyzeAuthCoverage(routeFiles: FileEntry[], middlewareContent: 
   // Intentionally public pages/routes (homepage, login, health, webhooks) are not
   // missing-auth findings. Keep them visible in `routes` with protectionSource "none"
   // so coverage maps stay honest, but exclude them from the unprotected tally.
-  for (const route of routes) {
-    if (!route.hasAuthGuard && !route.middlewareCovered && isIntentionallyPublicRoute(route.urlPath, route.method)) {
-      route.hasAuthGuard = true;
-      route.protectionSource = "auth-guard";
-    }
-  }
-
+  const unprotectedList = routes.filter(r =>
+    !r.hasAuthGuard &&
+    !r.middlewareCovered &&
+    !isIntentionallyPublicRoute(r.urlPath, r.method)
+  );
   const protectedRoutes = routes.filter(r => r.hasAuthGuard || r.middlewareCovered).length;
-  const unprotectedList = routes.filter(r => !r.hasAuthGuard && !r.middlewareCovered);
 
   return {
     totalRoutes: routes.length,
