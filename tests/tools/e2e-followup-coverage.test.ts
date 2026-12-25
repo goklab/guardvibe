@@ -30,7 +30,7 @@ import {
 } from "../../src/utils/public-routes.js";
 import { isEnvFile } from "../../src/utils/env-file.js";
 import { detectFileLanguage, analyzeFileAtPath } from "../../src/tools/file-security.js";
-import { formatSarif } from "../../src/tools/export-sarif.js";
+import { exportSarif, formatSarif } from "../../src/tools/export-sarif.js";
 import { securePrompt } from "../../src/tools/secure-prompt.js";
 
 const tmpDirs: string[] = [];
@@ -539,5 +539,217 @@ describe("init remaining branches", () => {
     assert.equal(exitCode, 0);
     const gi = readFileSync(join(dir, ".gitignore"), "utf-8");
     assert(gi.includes(".cursor/"));
+  });
+
+  it("ignores MCP files for every platform when init all --gitignore is used", () => {
+    const dir = makeTmp("gv-init-all-gi-");
+    const { exitCode, stdout } = runCLI(["init", "all", "--gitignore"], dir);
+    assert.equal(exitCode, 0, stdout);
+    const gi = readFileSync(join(dir, ".gitignore"), "utf-8");
+    assert(gi.includes(".mcp.json"));
+    assert(gi.includes(".cursor/"));
+    assert(gi.includes(".gemini/"));
+  });
+});
+
+describe("remaining patch branches", () => {
+  it("locates handler bodies after destructured params and return types", () => {
+    const multi = [
+      "export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {",
+      "  await supabase.from('accounts').delete();",
+      "}",
+    ];
+    const loc = findHandlerBodyOpen(multi, 2);
+    assert(loc);
+    assert.equal(loc!.braceIndex, 0);
+    assert.equal(multi[0]![loc!.braceColumn], "{");
+    assert(multi[0]!.slice(0, loc!.braceColumn).includes("params"));
+
+    const typed = [
+      "export async function PUT(req: NextRequest, context: { params: { id: string } }): Promise<Response> {",
+      "  return Response.json({ ok: true });",
+      "}",
+    ];
+    const typedLoc = findHandlerBodyOpen(typed, 2);
+    assert(typedLoc);
+    assert.equal(typed[0]![typedLoc!.braceColumn], "{");
+
+    const arrow = [
+      "export const DELETE = async (req: NextRequest, { params }: { params: { id: string } }) => {",
+      "  await supabase.from('accounts').delete();",
+      "};",
+    ];
+    const arrowLoc = findHandlerBodyOpen(arrow, 2);
+    assert(arrowLoc);
+    assert.equal(arrow[0]![arrowLoc!.braceColumn], "{");
+
+    const fnCallback = [
+      "app.post('/accounts', function (request, response) {",
+      "  db.query('select 1');",
+      "});",
+    ];
+    const fnLoc = findHandlerBodyOpen(fnCallback, 2);
+    assert(fnLoc);
+    assert.equal(fnCallback[0]![fnLoc!.braceColumn], "{");
+
+    const escaped = [
+      "app.get('/acc\\\\ounts', (request, response) => {",
+      "  response.send('ok');",
+      "});",
+    ];
+    assert(findHandlerBodyOpen(escaped, 2));
+
+    const quotedReturn = [
+      "export async function GET(req: Request): Promise<\"ok\"> {",
+      "  return Response.json({ ok: true });",
+      "}",
+    ];
+    const quotedLoc = findHandlerBodyOpen(quotedReturn, 2);
+    assert(quotedLoc);
+    assert.equal(quotedReturn[0]![quotedLoc!.braceColumn], "{");
+
+    const noFollow = ["export async function GET() {"];
+    const noFollowLoc = findHandlerBodyOpen(noFollow, 1);
+    assert(noFollowLoc);
+    assert.equal(noFollowLoc!.bodyIndent, "  ");
+
+    const emptyBody = buildHandlerAuthEdit(
+      ["export async function GET(req: Request) {}"],
+      { braceIndex: 0, braceColumn: "export async function GET(req: Request) {}".indexOf(") {") + 2, bodyIndent: "  " },
+      ["if (!user) return;"],
+    );
+    assert(emptyBody);
+    assert(emptyBody!.newText.includes("if (!user) return;"));
+
+    const nestedOpen = buildHandlerAuthEdit(
+      ["export async function GET() { foo({ }"],
+      { braceIndex: 0, braceColumn: "export async function GET() { foo({ }".indexOf("{"), bodyIndent: "  " },
+      ["guard();"],
+    );
+    assert.equal(nestedOpen, null);
+    assert.equal(buildHandlerAuthEdit(["export async function GET() {"], { braceIndex: 0, braceColumn: 4, bodyIndent: "  " }, ["guard();"]), null);
+
+    const dir = makeTmp("gv-nopkg-");
+    const file = join(dir, "route.ts");
+    writeFileSync(file, "export async function GET() { return 1; }\n");
+    assert.equal(detectAuthFramework("export async function GET() {}", file), "generic");
+
+    assert.deepEqual(handlerParamNames("export async function GET(req: Request) {\n  return 1;\n}", 2), {
+      requestName: "req",
+      responseName: "res",
+    });
+  });
+
+  it("covers doctor secret fallbacks, test-file skips, and scan failures", () => {
+    const dir = makeTmp("gv-doc-cov-");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }));
+    mkdirSync(join(dir, "src"), { recursive: true });
+    mkdirSync(join(dir, "tests"), { recursive: true });
+    const stripeTest = ["sk_test_", "51FakeCoverageKeyValue000000000000"].join("");
+    writeFileSync(join(dir, ".env"), `STRIPE_SECRET_KEY=${stripeTest}\nHIGH_ENTROPY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n`);
+    writeFileSync(join(dir, "src", "auth.ts"), 'export const JWT_SECRET = "hardcoded-jwt-secret-value";\n');
+    writeFileSync(join(dir, "src", "auth.test.ts"), 'export const JWT_SECRET = "hardcoded-jwt-secret-value";\n');
+    writeFileSync(join(dir, "tests", "secret.ts"), 'export const JWT_SECRET = "hardcoded-jwt-secret-value";\n');
+    writeFileSync(join(dir, "README.md"), "no language\n");
+    const out = doctor(dir, "project", "json");
+    assert(out.includes("SECRET:") || out.includes("VG001") || out.includes("JWT"));
+
+    const broken = doctor(join(dir, "missing-root"), "project", "json");
+    assert(typeof broken === "string");
+  });
+
+  it("formats truncated audits, dependency groups, and density scoring", async () => {
+    const dir = makeTmp("gv-audit-cov-");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }));
+    writeFileSync(join(dir, ".guardviberc"), JSON.stringify({ scoring: { densityModel: "exponential" } }));
+    const lines = ["export async function GET(req: Request) {"];
+    for (let i = 0; i < 60; i++) lines.push(`  console.log(req.body.x${i});`);
+    lines.push("  return Response.json({ ok: true });", "}", "");
+    writeFileSync(join(dir, "route.ts"), lines.join("\n"));
+    const audit = await runFullAudit(dir, { skipDeps: true, skipSecrets: true });
+    const text = formatAuditResult(audit, "markdown");
+    assert(text.includes("findings") || text.includes("code"));
+
+    const formatted = formatAuditResult({
+      ...audit,
+      sections: [
+        {
+          name: "dependencies",
+          status: "ok",
+          findings: 2,
+          critical: 1,
+          high: 1,
+          medium: 0,
+          details: "deps",
+          truncated: true,
+          truncationHint: "more",
+          sectionFindings: [
+            { ruleId: "DEP:lodash:GHSA-1", severity: "high", file: "package.json", line: 0, name: "lodash: GHSA-1" },
+            { ruleId: "DEP:lodash:GHSA-2", severity: "critical", file: "package.json", line: 0, name: "lodash: GHSA-2" },
+          ],
+        },
+        {
+          name: "code",
+          status: "ok",
+          findings: 1,
+          critical: 0,
+          high: 1,
+          medium: 0,
+          details: "code",
+          sectionFindings: [
+            { ruleId: "VG001", severity: "high", file: "a.ts", line: 3, name: "secret", fix: "rotate" },
+          ],
+        },
+      ],
+    } as AuditResult, "markdown");
+    assert(formatted.includes("lodash"));
+    assert(formatted.includes("truncated"));
+    assert(formatted.includes("Fix: rotate"));
+  });
+
+  it("covers env medium findings, sarif skips, and unsupported check targets", () => {
+    const dir = makeTmp("gv-env-med-");
+    execFileSync("git", ["init"], { cwd: dir, stdio: "pipe" });
+    writeFileSync(join(dir, ".gitignore"), ".env\n");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }));
+    const stripeTest = ["sk_test_", "51FakeCoverageKeyValue000000000000"].join("");
+    writeFileSync(join(dir, ".env"), `PUBLIC_NOTE=hello\nSTRIPE_SECRET_KEY=${stripeTest}\n`);
+    const scan = JSON.parse(scanDirectory(dir, true, [], "json"));
+    assert(Array.isArray(scan.findings));
+
+    writeFileSync(join(dir, "notes.txt"), "plain\n");
+    writeFileSync(join(dir, "app.ts"), "export const x = 1;\n");
+    const sarif = exportSarif(dir);
+    assert(sarif);
+
+    const unsupported = runCLI(["check", join(dir, "notes.txt")], dir);
+    assert.notEqual(unsupported.exitCode, 0);
+    assert(unsupported.stdout.includes("Unsupported file type"));
+
+    assert.deepEqual(analyzeFileAtPath("hello", join(dir, "notes.txt")), []);
+    const stripe = ["sk_live_", "ABCDEFGHIJKLMNOPQRSTUV1234"].join("");
+    const dup = analyzeFileAtPath(`STRIPE_SECRET_KEY=${stripe}\n`, join(dir, ".env"));
+    assert(dup.length >= 1);
+    const dupAgain = analyzeFileAtPath(`STRIPE_SECRET_KEY=${stripe} STRIPE_SECRET_KEY=${stripe}\n`, join(dir, ".env"));
+    assert(dupAgain.length >= 1);
+
+    assert.equal(isIntentionallyPublicRoute("/", "GET"), true);
+    assert.equal(isIntentionallyPublicRoute("/pricing", "PAGE"), false);
+
+    const expressPublic = "const app = require('express')();\napp.get('/login', (req, res) => { res.send('ok'); });\n";
+    const publicFindings = analyzeCode(expressPublic, "javascript", "express", "server/index.js");
+    assert.equal(publicFindings.filter(f => f.rule.id === "VG002").length, 0);
+
+    const sqlExec = "import { exec } from 'child_process';\nexec('select 1');\n";
+    analyzeCode(sqlExec, "javascript", undefined, "src/run.ts");
+    const bareExec = "exec(userInput);\n";
+    analyzeCode(bareExec, "javascript", undefined, "src/run.ts");
+
+    const liveKey = ["sk_live_", "51FakeCoverageKeyValue000000"].join("");
+    const secrets = `const JWT_SECRET = "hardcoded-jwt-secret-value";\nconst api_key = "${liveKey}";\n`;
+    analyzeCode(secrets, "javascript", undefined, "src/secrets.ts");
+
+    const owned = securePrompt("Add a Next.js API route that deletes a user account by id after an ownership check with user.id === resource.ownerId");
+    assert(owned.securityRequirements.filter(r => r.ruleId === "VG950").length <= 1);
   });
 });

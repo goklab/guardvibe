@@ -23,7 +23,7 @@ import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
 import { walkJsFiles } from "../utils/safe-walk.js";
 import { detectConfigDrift } from "../utils/config.js";
-import { calculateScore, scoreToGrade } from "../utils/scoring.js";
+import { calculateScore, scoreToGrade, CRITICAL_SCORE_CAP, HIGH_SCORE_CAP } from "../utils/scoring.js";
 
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
@@ -558,7 +558,9 @@ export async function runFullAudit(
   const nonCodeMedium = totalMedium - (sections.find(s => s.name === "code")?.medium ?? 0);
   const deduction = (nonCodeCritical * 5) + (nonCodeHigh * 3) + (nonCodeMedium * 1);
   score = Math.max(0, score - deduction);
-  grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : score >= 25 ? "D" : "F";
+  if (totalCritical > 0) score = Math.min(score, CRITICAL_SCORE_CAP);
+  else if (totalHigh > 0) score = Math.min(score, HIGH_SCORE_CAP);
+  grade = scoreToGrade(score);
 
   const verdict = computeVerdict(totalCritical, totalHigh, totalMedium);
   const coverage = computeCoverage(filesScanned, filesSkipped, rulesApplied);

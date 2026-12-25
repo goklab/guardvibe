@@ -143,7 +143,135 @@ export function authSnippetFor(framework: AuthFramework, opts: AuthSnippetOption
 }
 
 const HANDLER_RE =
-  /(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(|(?:app|router)\.(?:get|post|put|delete|patch|use)\s*\(/;
+  /(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(|(?:export\s+)?(?:const|let|var)\s+(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*=|(?:app|router)\.(?:get|post|put|delete|patch|use)\s*\(/;
+
+function skipQuoted(src: string, start: number): number {
+  const quote = src[start];
+  let i = start + 1;
+  while (i < src.length) {
+    if (src[i] === "\\") {
+      i += 2;
+      continue;
+    }
+    if (src[i] === quote) return i + 1;
+    i++;
+  }
+  return src.length;
+}
+
+/** Index of the `(` that opens the `)` at `closeIdx`, or -1. */
+function matchOpenParen(src: string, closeIdx: number): number {
+  let depth = 0;
+  for (let i = closeIdx; i >= 0; i--) {
+    const ch = src[i] ?? "";
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/** Index of the `)` that closes the `(` at `openIdx`, or -1. */
+function matchParen(src: string, openIdx: number): number {
+  let depth = 0;
+  for (let i = openIdx; i < src.length; i++) {
+    const ch = src[i] ?? "";
+    if (ch === "'" || ch === '"' || ch === "`") {
+      i = skipQuoted(src, i) - 1;
+      continue;
+    }
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function skipWs(src: string, start: number): number {
+  let i = start;
+  while (i < src.length && /\s/.test(src[i] ?? "")) i++;
+  return i;
+}
+
+/** Skip a `: ReturnType` annotation, stopping at the body `{` or `=>`. */
+function skipReturnType(src: string, start: number): number {
+  let i = start;
+  let angle = 0;
+  let brace = 0;
+  let paren = 0;
+  while (i < src.length) {
+    const ch = src[i] ?? "";
+    if (ch === "'" || ch === '"' || ch === "`") {
+      i = skipQuoted(src, i);
+      continue;
+    }
+    if (ch === "<") angle++;
+    else if (ch === ">" && angle > 0) angle--;
+    else if (ch === "(") paren++;
+    else if (ch === ")" && paren > 0) paren--;
+    else if (ch === "{") {
+      if (angle === 0 && paren === 0 && brace === 0) return i;
+      brace++;
+    } else if (ch === "}" && brace > 0) brace--;
+    else if (src.startsWith("=>", i) && angle === 0 && paren === 0 && brace === 0) return i;
+    i++;
+  }
+  return i;
+}
+
+function offsetToLineCol(lines: string[], signatureIndex: number, offset: number): { line: number; column: number } {
+  let remaining = offset;
+  for (let i = signatureIndex; i < lines.length; i++) {
+    const len = (lines[i] ?? "").length;
+    if (remaining <= len) return { line: i, column: remaining };
+    remaining -= len + 1;
+  }
+  return { line: lines.length - 1, column: (lines[lines.length - 1] ?? "").length };
+}
+
+/**
+ * Find the `{` that opens the handler body. Parameter-list braces such as
+ * `{ params }` and return-type object types are skipped.
+ */
+function findBodyBrace(
+  lines: string[],
+  signatureIndex: number,
+): { line: number; column: number } | null {
+  const src = lines.slice(signatureIndex).join("\n");
+  const signature = lines[signatureIndex] ?? "";
+  let paramOpen = -1;
+  if (/(?:app|router)\.(?:get|post|put|delete|patch|use)\s*\(/.test(signature)) {
+    const callOpen = src.indexOf("(");
+    if (callOpen < 0) return null;
+    const callClose = matchParen(src, callOpen);
+    const callEnd = callClose < 0 ? src.length : callClose;
+    const call = src.slice(0, callEnd);
+    const arrow = call.lastIndexOf("=>");
+    if (arrow >= 0) {
+      let j = arrow - 1;
+      while (j >= 0 && /\s/.test(call[j] ?? "")) j--;
+      if (call[j] === ")") paramOpen = matchOpenParen(call, j);
+    } else {
+      const fnAt = call.lastIndexOf("function");
+      if (fnAt >= 0) paramOpen = call.indexOf("(", fnAt);
+    }
+  } else {
+    paramOpen = src.indexOf("(");
+  }
+  if (paramOpen < 0) return null;
+  const paramClose = matchParen(src, paramOpen);
+  if (paramClose < 0) return null;
+  let i = skipWs(src, paramClose + 1);
+  if (src[i] === ":") i = skipReturnType(src, i + 1);
+  i = skipWs(src, i);
+  if (src.startsWith("=>", i)) i = skipWs(src, i + 2);
+  if (src[i] !== "{") return null;
+  return offsetToLineCol(lines, signatureIndex, i);
+}
 
 /**
  * Locate the route-handler signature that encloses `line` (1-based) and the
@@ -153,7 +281,7 @@ const HANDLER_RE =
 export function findHandlerBodyOpen(
   lines: string[],
   line: number,
-): { signatureIndex: number; braceIndex: number; bodyIndent: string } | null {
+): { signatureIndex: number; braceIndex: number; braceColumn: number; bodyIndent: string } | null {
   const start = Math.min(Math.max(line - 1, 0), lines.length - 1);
   let signatureIndex = -1;
   for (let i = start; i >= 0; i--) {
@@ -164,18 +292,13 @@ export function findHandlerBodyOpen(
   }
   if (signatureIndex < 0) return null;
 
-  for (let i = signatureIndex; i < lines.length; i++) {
-    const text = lines[i] ?? "";
-    const brace = text.indexOf("{");
-    if (brace >= 0) {
-      const indentMatch = (lines[i + 1] ?? "").match(/^(\s*)/);
-      const bodyIndent = indentMatch && indentMatch[1].length > 0
-        ? indentMatch[1]
-        : `${(text.match(/^(\s*)/)?.[1] ?? "")}  `;
-      return { signatureIndex, braceIndex: i, bodyIndent };
-    }
-  }
-  return null;
+  const brace = findBodyBrace(lines, signatureIndex);
+  if (!brace) return null;
+  const indentMatch = (lines[brace.line + 1] ?? "").match(/^(\s*)/);
+  const bodyIndent = indentMatch && indentMatch[1].length > 0
+    ? indentMatch[1]
+    : `${((lines[brace.line] ?? "").match(/^(\s*)/)?.[1] ?? "")}  `;
+  return { signatureIndex, braceIndex: brace.line, braceColumn: brace.column, bodyIndent };
 }
 
 function usesServiceRoleClient(code: string): boolean {
@@ -200,6 +323,7 @@ export function handlerBodyHasAuth(code: string, line: number): boolean {
   const body = lines.slice(loc.braceIndex, Math.min(lines.length, loc.braceIndex + 40)).join("\n");
   if (/(?:auth\s*\(|getServerSession|currentUser\s*\(|requireAuth|getSession\s*\()/.test(body)) return true;
   if (/(?:getUser\s*\(|supabase\.auth)/.test(body)) return hasRequestBoundSupabaseAuth(body, code);
+  if (/\.(?:user|session)\b/.test(body) && /(?:401|Unauthorized)/.test(body)) return true;
   return false;
 }
 
@@ -227,12 +351,12 @@ export function handlerRequestName(code: string, line: number): string {
  */
 export function buildHandlerAuthEdit(
   lines: string[],
-  loc: { braceIndex: number; bodyIndent: string },
+  loc: { braceIndex: number; braceColumn?: number; bodyIndent: string },
   guardLines: string[],
 ): { startLine: number; endLine: number; oldText: string; newText: string } | null {
   const braceLine = lines[loc.braceIndex] ?? "";
-  const open = braceLine.indexOf("{");
-  if (open < 0) return null;
+  const open = loc.braceColumn ?? braceLine.indexOf("{");
+  if (open < 0 || braceLine[open] !== "{") return null;
   const guard = guardLines.map((l) => `${loc.bodyIndent}${l}`).join("\n");
   const afterOpen = braceLine.slice(open + 1);
   const close = afterOpen.lastIndexOf("}");

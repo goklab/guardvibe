@@ -28,7 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phantom-import reports use the heading "Dependency & Package Import Report". Taint findings use the same severity in `audit` and `scan .`. `secure_prompt` states intent preservation without "HARD CONSTRAINT" wording.
 - `scan .` keeps gitignored, untracked `.env` secrets at low severity so a local env file does not fail CI. Tracked or unignored `.env` files, and `.env.example` files with real secrets, stay critical/high. `check .env` still reports the original severity.
 - Auth exact edits expand one-line handlers so the guard stays inside the body, and Express snippets use the handler's actual request/response parameter names.
-- `full_audit` keeps every high/critical code finding past the display cap and scores taint/secret findings once.
+- `full_audit` keeps every high/critical code finding past the display cap and scores taint/secret findings once. High findings cap the audit score at B/75 and critical findings cap it at C/60, matching `scan .`.
+- Auth exact edits keep destructured route params and return types intact, and an applied Express guard clears VG002.
 
 ## [3.101.0] - 2026-12-25
 

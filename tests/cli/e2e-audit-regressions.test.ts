@@ -338,6 +338,44 @@ describe("E2E audit regressions", () => {
     assert(!/}\s*\n\s*(?:const authHeader|const \{ data)/.test(patched), "guard must not be inserted after the closing brace");
   });
 
+  it("P0: destructured route params do not steal the handler body brace", async () => {
+    const ts = await import("typescript");
+    const cases = [
+      "export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {\n  await supabase.from('accounts').delete().eq('id', params.id);\n}\n",
+      "export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) { await supabase.from('accounts').delete().eq('id', params.id); }\n",
+      "export async function PUT(req: NextRequest, context: { params: { id: string } }) {\n  await supabase.from('accounts').update({}).eq('id', context.params.id);\n}\n",
+      "export const DELETE = async (req: NextRequest, { params }: { params: { id: string } }) => {\n  await supabase.from('accounts').delete().eq('id', params.id);\n};\n",
+    ];
+    const { findHandlerBodyOpen, buildHandlerAuthEdit, authSnippetFor } = await import("../../src/tools/auth-snippet.js");
+    for (const route of cases) {
+      const report = buildAgentReport(
+        analyzeFileSecurity(route, "typescript", undefined, "src/app/api/account/[id]/route.ts"),
+        route,
+        "typescript",
+        "src/app/api/account/[id]/route.ts",
+      );
+      const authFinding = report.findings.find(f => f.id === "VG420" || f.id === "VG952");
+      let patched: string;
+      if (authFinding?.exactEdit) {
+        patched = route.replace(authFinding.exactEdit.oldText, authFinding.exactEdit.newText);
+      } else {
+        const lines = route.split("\n");
+        const loc = findHandlerBodyOpen(lines, 2);
+        assert(loc, `handler body not found for:\n${route}`);
+        const edit = buildHandlerAuthEdit(lines, loc!, authSnippetFor("supabase", { requestName: "req" }).lines);
+        assert(edit, `expected body edit for:\n${route}`);
+        patched = route.replace(edit!.oldText, edit!.newText);
+      }
+      assert(patched.includes("{ params }") || patched.includes("context: { params"), `parameter list must stay intact, got:\n${patched}`);
+      const parsed = ts.transpileModule(patched, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+      const errors = (parsed.diagnostics ?? []).filter(d => d.category === ts.DiagnosticCategory.Error);
+      assert.equal(errors.length, 0, `patched handler must parse, got ${errors.map(e => ts.flattenDiagnosticMessageText(e.messageText, "\n")).join("; ")}\n${patched}`);
+      const bodyOpen = patched.indexOf(") {") >= 0 ? patched.indexOf(") {") + 2 : patched.indexOf("=> {") + 3;
+      const guardAt = patched.search(/getUser|auth\(|getSession/);
+      assert(guardAt > bodyOpen, `guard must be inside the body, got:\n${patched}`);
+    }
+  });
+
   it("P0: Express exactEdit uses the handler's request and response names", () => {
     const code = [
       "const express = require('express');",
@@ -359,6 +397,9 @@ describe("E2E audit regressions", () => {
     assert(authFinding!.exactEdit!.newText.includes("request.user"), authFinding!.exactEdit!.newText);
     assert(authFinding!.exactEdit!.newText.includes("response.status(401)"), authFinding!.exactEdit!.newText);
     assert(!authFinding!.exactEdit!.newText.includes("req.user"), "must not hardcode req when the handler uses request");
+    const patched = code.replace(authFinding!.exactEdit!.oldText, authFinding!.exactEdit!.newText);
+    const after = analyzeCode(patched, "javascript", "express", "server/index.js");
+    assert.equal(after.filter(f => f.rule.id === "VG002").length, 0, `applied Express guard must clear VG002, got ${after.map(f => f.rule.id).join(",")}`);
   });
 
   it("P1: full_audit keeps high code findings and does not double-deduct taint", async () => {
@@ -392,8 +433,11 @@ describe("E2E audit regressions", () => {
     const nonCodeCritical = taintAudit.summary.critical - (codeSection?.critical ?? 0);
     const nonCodeHigh = taintAudit.summary.high - (codeSection?.high ?? 0);
     const nonCodeMedium = taintAudit.summary.medium - (codeSection?.medium ?? 0);
-    const expected = Math.max(0, baseline - (nonCodeCritical * 5 + nonCodeHigh * 3 + nonCodeMedium * 1));
+    let expected = Math.max(0, baseline - (nonCodeCritical * 5 + nonCodeHigh * 3 + nonCodeMedium * 1));
+    if (taintAudit.summary.critical > 0) expected = Math.min(expected, 60);
+    else if (taintAudit.summary.high > 0) expected = Math.min(expected, 75);
     assert.equal(taintAudit.score, expected, `taint/secret findings must be deducted once, got ${taintAudit.score} expected ${expected}`);
+    if (taintAudit.summary.high > 0) assert(taintAudit.score <= 75, `high findings must cap the audit score, got ${taintAudit.score}`);
   });
 
   it("P2: duplicate secrets on the same line collapse to one finding", () => {

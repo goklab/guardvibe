@@ -924,7 +924,7 @@ export function analyzeCode(
 
       if (isLineSuppressed(suppressions, lineNumber, rule.id)) continue;
 
-      if ((rule.id === "VG420" || rule.id === "VG952") && handlerBodyHasAuth(code, lineNumber)) continue;
+      if ((rule.id === "VG420" || rule.id === "VG952" || rule.id === "VG002" || rule.id === "VG402") && handlerBodyHasAuth(code, lineNumber)) continue;
       if (rule.id === "VG002") {
         const routePath = routePathFromMatch(match[0]);
         if (routePath && isPublicHttpPath(routePath)) continue;

@@ -6,9 +6,6 @@
 const PUBLIC_PATH_RE =
   /^\/(?:api\/)?(?:login|signin|sign-in|signup|sign-up|register|logout|webhook|webhooks|health|healthz|status|ping|ready|live|metrics|favicon(?:\.ico)?|robots(?:\.txt)?|sitemap(?:\.xml)?|callback|oauth|auth\/callback)(?:\/|$)/i;
 
-const PUBLIC_PAGE_RE =
-  /^\/(?:login|signin|sign-in|signup|sign-up|register|logout)(?:\/|$)/i;
-
 const PRIVATE_PAGE_RE = /^\/(?:dashboard|admin|account|settings|app)(?:\/|$)/i;
 
 /** Extract a quoted route path from an Express-style VG002 match, if present. */
@@ -35,9 +32,7 @@ export function isPublicFilePath(filePath: string): boolean {
 export function isIntentionallyPublicRoute(urlPath: string, method: string): boolean {
   if (isPublicHttpPath(urlPath)) return true;
   if (method === "PAGE") {
-    if (urlPath === "/") return true;
     if (PRIVATE_PAGE_RE.test(urlPath)) return false;
-    if (PUBLIC_PAGE_RE.test(urlPath)) return true;
   }
   return false;
 }
