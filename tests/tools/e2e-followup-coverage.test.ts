@@ -433,6 +433,17 @@ describe("polish: phantom heading, public routes, helpers", () => {
       assert.equal(code!.truncated, true);
       assert((code!.sectionFindings ?? []).length <= Math.max(50, code!.critical + code!.high));
     }
+
+    const mediumDir = makeTmp("gv-audit-medium-cap-");
+    writeFileSync(join(mediumDir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0", private: true }));
+    mkdirSync(join(mediumDir, "src"), { recursive: true });
+    const mediumLines = Array.from({ length: 60 }, () => "console.log(password);");
+    writeFileSync(join(mediumDir, "src", "debug.ts"), mediumLines.join("\n") + "\n");
+    const mediumAudit = await runFullAudit(mediumDir, { skipDeps: true, skipSecrets: true });
+    const mediumCode = mediumAudit.sections.find(s => s.name === "code");
+    assert(mediumCode && mediumCode.findings > 50, `expected more than 50 medium findings, got ${mediumCode?.findings}`);
+    assert.equal(mediumCode!.truncated, true);
+    assert(formatAuditResult(mediumAudit, "markdown").includes("truncated"));
   });
 
   it("classifies public and private routes", () => {
@@ -751,5 +762,18 @@ describe("remaining patch branches", () => {
 
     const owned = securePrompt("Add a Next.js API route that deletes a user account by id after an ownership check with user.id === resource.ownerId");
     assert(owned.securityRequirements.filter(r => r.ruleId === "VG950").length <= 1);
+    const alreadyOwned = securePrompt("Add a Next.js API route that deletes an account by id", {
+      rules: [{
+        id: "VG950",
+        name: "Missing ownership check",
+        severity: "high",
+        owasp: "A01:2025 Broken Access Control",
+        description: "API route deletes a record by id without an ownership check.",
+        pattern: /never-match-ownership/,
+        languages: ["javascript", "typescript"],
+        fix: "Verify ownership before deleting the record.",
+      }],
+    });
+    assert.equal(alreadyOwned.securityRequirements.filter(r => r.ruleId === "VG950").length, 1);
   });
 });
