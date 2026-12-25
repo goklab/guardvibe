@@ -5,6 +5,17 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.101.0] - 2026-12-25
+
+### Added — 4 rules from daily intel: unzipper, webpack-dev-middleware, openclaw, chrome-devtools-axi (750 → 754 rules)
+
+- **VG1400 — `unzipper` Zip Slip via sibling-prefix path validation bypass, residual `0.12.4` (CVE-2026-59972 / GHSA-2756-j7rr-9464, high, CVSS 3.1 8.1).** The advisory lists `<= 0.12.4`, patched in `0.12.5`; VG1362 stops at `0.12.3`. The published `0.12.4` still uses the `indexOf` prefix check, `0.12.5` uses `path.relative`. Only exact `0.12.4` flagged. 10 tests.
+- **VG1401 — `webpack-dev-middleware` path traversal via non-slash-terminated `publicPath`, residual `7.4.5` (CVE-2026-76844 / GHSA-g84c-rxfj-3j2c, high, CVSS 3.1 7.4).** The advisory lists `< 7.4.6`, patched in `7.4.6`; VG1178 stops at `7.4.4`. `7.4.5` lacks the containment check added in `7.4.6`. Only exact `7.4.5` flagged. 10 tests.
+- **VG1402 — `openclaw` December 2026 advisory cluster (CVE-2026-59261, CVE-2026-100597, CVE-2026-100580, CVE-2026-100579, CVE-2026-100570, high).** Every release below `2026.8.1` is affected by at least one of the five; fixed in `2026.8.1`. Exact and `~` below `2026.8.1` flagged; `^2026.x` resolves past the fix and is not. 13 tests.
+- **VG1403 — `chrome-devtools-axi` DNS rebinding against its unauthenticated local bridge (CVE-2026-102343 / GHSA-x439-jhfh-v9x2, high, CVSS 3.1 8.3).** Affected `<= 0.1.26`, fixed in `0.1.27`. Exact `0.0.x`–`0.1.26`, `~0.0.x` and `^0.0.x` flagged. 10 tests.
+
+CVE version-pin rule count 375 → 379.
+
 ## [3.100.0] - 2026-12-24
 
 ### Changed — Supabase: new secret key format, admin-client imports from client components, getClaims advice (#58)
