@@ -127,13 +127,33 @@ describe("E2E audit regressions", () => {
     const guardAt = edit.newText.indexOf("getUser");
     assert(braceAt >= 0 && guardAt > braceAt, `auth must be inserted after the handler opens, got:\n${edit.newText}`);
     assert(!/getUser[\s\S]*export async function DELETE/.test(edit.newText), "auth must not sit at module level before the handler");
-    assert(edit.newText.includes("getUser"), `expected Supabase getUser snippet, got:\n${edit.newText}`);
+    assert(edit.newText.includes('headers.get("authorization")'), `expected request token extraction, got:\n${edit.newText}`);
+    assert(edit.newText.includes("getUser(token)"), `expected getUser(token), got:\n${edit.newText}`);
     assert(!(edit.imports ?? []).some(i => i.includes("clerk")), "must not suggest a Clerk import in a Supabase project");
     const patched = code.replace(edit.oldText, edit.newText);
     const handler = patched.slice(patched.indexOf("export async function DELETE"));
-    assert(handler.includes("getUser"), "applied edit must place the guard inside the handler");
+    assert(handler.includes("getUser(token)"), "applied edit must authenticate the request token inside the handler");
     const after = analyzeFileSecurity(patched, "typescript", undefined, file, TEST_DIR);
     assert.equal(after.filter(f => f.rule.id === "VG420" || f.rule.id === "VG952").length, 0, "handler-scoped auth must clear the rule");
+  });
+
+  it("P0: bare service_role getUser() does not silence VG420", () => {
+    const code = [
+      'import { createClient } from "@supabase/supabase-js";',
+      "const supabase = createClient(process.env.URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);",
+      "export async function DELETE(req: Request, { params }: { params: { id: string } }) {",
+      "  const { data: { user } } = await supabase.auth.getUser();",
+      "  if (!user) return new Response('Unauthorized', { status: 401 });",
+      "  await supabase.from('accounts').delete().eq('id', params.id);",
+      "  return new Response('ok');",
+      "}",
+      "",
+    ].join("\n");
+    const findings = analyzeFileSecurity(code, "typescript", undefined, "src/app/api/account/[id]/route.ts");
+    assert(
+      findings.some(f => f.rule.id === "VG420" || f.rule.id === "VG952"),
+      "service_role getUser() without a request token must not count as authentication",
+    );
   });
 
   it("P0: module-level auth() does not silence VG420", () => {

@@ -4,6 +4,7 @@ import {
   authSnippetFor,
   detectAuthFramework,
   findHandlerBodyOpen,
+  handlerRequestName,
   missingImports,
 } from "./auth-snippet.js";
 
@@ -410,7 +411,10 @@ function generateStructuredEdit(
 
   // --- Missing auth → insert the guard as the first statement INSIDE the handler ---
   if (["VG002", "VG402", "VG420", "VG952"].includes(rule.id)) {
-    const snippet = authSnippetFor(detectAuthFramework(code, filePath));
+    const snippet = authSnippetFor(detectAuthFramework(code, filePath), {
+      code,
+      requestName: handlerRequestName(code, line),
+    });
     const loc = findHandlerBodyOpen(lines, line);
     if (!loc) return undefined;
     const braceLine = lines[loc.braceIndex] ?? "";

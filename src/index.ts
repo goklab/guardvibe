@@ -106,15 +106,15 @@ server.tool(
   "check_code",
   "Scan an inline code snippet. Prefer scan_file for files on disk.",
   {
-    code: z.string().describe("The code snippet to analyze"),
+    code: z.string().describe("Code snippet"),
     language: z
       .enum(["javascript", "typescript", "python", "go", "dockerfile", "html", "sql", "shell", "yaml", "terraform", "firestore"])
-      .describe("Programming language of the code"),
+      .describe("Language"),
     framework: z
       .string()
       .optional()
-      .describe("Framework context (e.g. express, nextjs, fastapi, react, django)"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+      .describe("Optional framework context"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.check_code,
   async ({ code, language, framework, format }) => {
@@ -138,12 +138,12 @@ server.tool(
     files: z
       .array(
         z.object({
-          path: z.string().describe("Relative file path (e.g. src/app.ts)"),
-          content: z.string().describe("File source code"),
+          path: z.string().describe("File path"),
+          content: z.string().describe("File contents"),
         })
       )
-      .describe("List of files to scan: [{path, content}]"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+      .describe("Files to scan"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.check_project,
   async ({ files, format }) => {
@@ -217,7 +217,7 @@ server.tool(
       },
       z.array(packageSchema)
     ).describe("List of packages to check: [{name, version, ecosystem}]"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.check_dependencies,
   async ({ packages, format }) => {
@@ -239,7 +239,7 @@ server.tool(
     path: z.string().describe("Directory path to scan (e.g. './src', '.')"),
     recursive: z.boolean().optional().default(true).describe("Scan subdirectories"),
     exclude: z.array(z.string()).optional().default([]).describe("Additional directories to exclude"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
     baseline: z.string().optional().describe("Previous scan JSON for baseline comparison"),
   },
   TOOL_ANNOTATIONS.scan_directory,
@@ -276,8 +276,8 @@ server.tool(
   "scan_dependencies",
   "Scan a lockfile or manifest for known CVEs, summarized per package.",
   {
-    manifest_path: z.string().describe("Path to manifest file (e.g. 'package.json', 'requirements.txt', 'go.mod')"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    manifest_path: z.string().describe("Manifest path"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.scan_dependencies,
   async ({ manifest_path, format }) => {
@@ -308,7 +308,7 @@ server.tool(
   {
     path: z.string().default(".").describe("Repository root to scan (default current directory)"),
     online: z.boolean().default(true).describe("Query npm for existence and age. false = offline only"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (guardvibe.slopscan.v1 for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.scan_hallucinated_packages,
   async ({ path, online, format }) => {
@@ -338,7 +338,7 @@ server.tool(
   {
     path: z.string().describe("File or directory path to scan"),
     recursive: z.boolean().optional().default(true).describe("Scan subdirectories"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.scan_secrets,
   async ({ path, recursive, format }) => {
@@ -368,7 +368,7 @@ server.tool(
   "scan_staged",
   "Scan git-staged files. Diff-aware by default.",
   {
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
     diff_aware: z.boolean().default(true).describe("Report only newly staged lines"),
   },
   TOOL_ANNOTATIONS.scan_staged,
@@ -398,7 +398,7 @@ server.tool(
   {
     path: z.string().describe("Directory to scan"),
     framework: z.enum(["SOC2", "PCI-DSS", "HIPAA", "GDPR", "ISO27001", "EUAIACT", "all"]).describe("Compliance framework"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
     mode: z.enum(["full", "executive"]).default("full").describe("Report mode: full (detailed) or executive (C-level summary)"),
   },
   TOOL_ANNOTATIONS.compliance_report,
@@ -437,8 +437,8 @@ server.tool(
   "check_package_health",
   "Check package typosquat risk, maintenance, and adoption.",
   {
-    packages: z.array(z.string()).describe("List of package names to check (e.g. ['lodash', 'expres', 'react-qeury'])"),
-    format: z.enum(["markdown", "json"]).default("markdown").describe("Output format: markdown (human) or json (machine-readable for agents)"),
+    packages: z.array(z.string()).describe("Package names"),
+    format: z.enum(["markdown", "json"]).default("markdown").describe("markdown or json"),
   },
   TOOL_ANNOTATIONS.check_package_health,
   async ({ packages, format }) => {
@@ -460,12 +460,12 @@ server.tool(
     code: z.string().describe("The code snippet to analyze and fix"),
     language: z
       .enum(["javascript", "typescript", "python", "go", "dockerfile", "html", "sql", "shell", "yaml", "terraform", "firestore"])
-      .describe("Programming language of the code"),
+      .describe("Language"),
     framework: z
       .string()
       .optional()
-      .describe("Framework context (e.g. express, nextjs, fastapi, react, django)"),
-    format: z.enum(["markdown", "json"]).default("json").describe("Output format: json (for agent auto-fix) or markdown (human review)"),
+      .describe("Optional framework context"),
+    format: z.enum(["markdown", "json"]).default("json").describe("json or markdown"),
   },
   TOOL_ANNOTATIONS.fix_code,
   async ({ code, language, framework, format }) => {
@@ -491,7 +491,7 @@ server.tool(
     code: z.string().describe("The code to scan and secure"),
     language: z
       .enum(["javascript", "typescript", "python", "go", "dockerfile", "html", "sql", "shell", "yaml", "terraform", "firestore"])
-      .describe("Programming language of the code"),
+      .describe("Language"),
     framework: z.string().optional().describe("Framework context (e.g. express, nextjs, react)"),
     filePath: z.string().optional().describe("Optional file path for context; the file is not written"),
   },
@@ -641,7 +641,7 @@ server.tool(
       .array(
         z.object({
           path: z.string().describe("Relative file path (e.g. src/lib/db.ts)"),
-          content: z.string().describe("File source code"),
+          content: z.string().describe("File contents"),
         })
       )
       .default([])
@@ -1160,10 +1160,10 @@ server.tool(
   {
     path: z.string().optional().describe("Project directory; discovers route files when set"),
     files: z.array(z.object({
-      path: z.string().describe("File path relative to project root (e.g. app/api/users/route.ts)"),
-      content: z.string().describe("File source code"),
-    })).default([]).describe("Route and page files from app/ directory (ignored when path is provided)"),
-    middleware: z.string().default("").describe("Content of middleware.ts file (ignored when path is provided)"),
+      path: z.string().describe("Route file path"),
+      content: z.string().describe("File contents"),
+    })).default([]).describe("Route files; ignored when path is set"),
+    middleware: z.string().default("").describe("Middleware source; ignored when path is set"),
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   TOOL_ANNOTATIONS.auth_coverage,
@@ -1201,9 +1201,9 @@ server.tool(
     language: z.string().describe("Programming language"),
     context: z.string().optional().describe("Additional context (e.g., 'This is a payment endpoint')"),
     existingFindings: z.array(z.string()).default([]).describe("Already-detected findings to avoid duplicating"),
-    focus: z.enum(["all", "idor", "business-logic", "auth-bypass", "race-condition"]).default("all").describe("Focus area — narrows the prompt to a specific vulnerability class"),
-    model: z.enum(["haiku", "sonnet"]).default("haiku").describe("LLM model. haiku = fast & cheap (default), sonnet = deeper analysis"),
-    maxBytes: z.number().int().min(500).max(50_000).default(10_000).describe("Max prompt size in bytes — caps cost. Code over this limit is truncated."),
+    focus: z.enum(["all", "idor", "business-logic", "auth-bypass", "race-condition"]).default("all").describe("Focus area"),
+    model: z.enum(["haiku", "sonnet"]).default("haiku").describe("haiku or sonnet"),
+    maxBytes: z.number().int().min(500).max(50_000).default(10_000).describe("Max prompt bytes"),
     format: z.enum(["markdown", "json"]).default("markdown").describe("Output format"),
   },
   TOOL_ANNOTATIONS.deep_scan,
@@ -1254,7 +1254,7 @@ server.tool(
   "Build a section-by-section fix list from a full audit.",
   {
     path: z.string().default(".").describe("Project root directory"),
-    format: z.enum(["markdown", "json"]).default("json").describe("Output format: json for agents (recommended), markdown for humans"),
+    format: z.enum(["markdown", "json"]).default("json").describe("json or markdown"),
   },
   TOOL_ANNOTATIONS.remediation_plan,
   async ({ path: projectPath, format }) => {

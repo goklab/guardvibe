@@ -515,7 +515,7 @@ function buildMarkdown(result: Omit<SecurePromptResult, "markdown">): string {
 
   lines.push(
     "",
-    "### intent_summary (HARD CONSTRAINT — preserve this intent exactly)",
+    "### intent_summary (preserve this intent)",
     `${result.intentSummary}`,
     "The rewritten prompt MUST preserve this intent exactly: no added features, no scope changes.",
   );

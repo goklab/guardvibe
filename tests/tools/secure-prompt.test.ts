@@ -82,7 +82,7 @@ describe("secure_prompt — shift-left prompt-level security", () => {
       for (const prompt of ["add login to my app", "Add a POST /api/comments route handler in Next.js that saves the comment with Prisma into Postgres"]) {
         const result = securePrompt(prompt);
         assert.ok(result.intentSummary.includes(prompt.slice(0, 20)), "intent summary restates the user intent");
-        assert.ok(result.markdown.includes("HARD CONSTRAINT"), "intent preservation stated as a hard constraint");
+        assert.ok(result.markdown.includes("preserve this intent"), "intent preservation is stated");
         assert.ok(result.markdown.includes("Do NOT add features the user did not request."));
         assert.ok(result.markdown.includes("Do NOT change the user's intent."));
         assert.ok(result.markdown.includes(prompt), "original prompt echoed verbatim");

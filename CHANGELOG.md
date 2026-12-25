@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI and MCP directory scans report the same rule count.
 - IDOR/BOLA findings and `secure_prompt` recommend ownership checks (`user.id === resource.ownerId` / RLS).
 - `--help` documents `scan --staged`. Bare stdio invocation notes on stderr that the MCP server is running.
+- Supabase exact edits authenticate the incoming request with a Bearer token (`getUser(token)`) or cookie-bound `@supabase/ssr` client. A bare `getUser()` on a `service_role` client no longer silences VG420.
+- `doctor` lists only skipped files that exist, and reports hardcoded JWT secrets in source files such as `src/lib/auth.ts`.
+- Phantom-import reports use the heading "Dependency & Package Import Report". Taint findings use the same severity in `audit` and `scan .`. `secure_prompt` states intent preservation without "HARD CONSTRAINT" wording.
 
 ## [3.101.0] - 2026-12-25
 

@@ -1060,7 +1060,12 @@ export function analyzeCode(
         if (slugPair && /^[A-Z]/.test(slugPair[1])) {
           const parts = slugPair[2].split("-");
           const isKebabSlug = parts.length >= 2 && parts.every(p => p.length > 0 && /^[a-z]+$/.test(p));
-          if (isKebabSlug) continue;
+          // Credential-named constants are secrets even when the value is hyphenated
+          // (`JWT_SECRET = "hardcoded-jwt-secret-value"`). Enum/error slugs still skip.
+          const credentialConst =
+            (/^[A-Z][A-Z0-9_]*$/.test(slugPair[1]) && /(?:SECRET|PASSWORD|TOKEN|KEY|CREDENTIAL)/.test(slugPair[1])) ||
+            /^(?:jwt)?(?:secret|password|token|apiKey|privateKey)$/i.test(slugPair[1]);
+          if (isKebabSlug && !credentialConst) continue;
         }
         // Skip values explicitly marked as mock/placeholder — `DAILY_API_KEY = "MOCK_DAILY_API_KEY"`,
         // `apiKey: "your-api-key-here"`. A value literally named as a placeholder is not a secret.

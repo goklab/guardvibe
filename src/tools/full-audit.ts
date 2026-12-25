@@ -428,8 +428,13 @@ export async function runFullAudit(
       const { crossFileFindings, perFileFindings } = analyzeCrossFileTaint(jsFiles);
       const perFileCount = Array.from(perFileFindings.values()).reduce((sum, f) => sum + f.length, 0);
       const taintTotal = crossFileFindings.length + perFileCount;
-      const taintCritical = crossFileFindings.filter(f => f.severity === "critical").length;
-      const taintHigh = crossFileFindings.filter(f => f.severity === "high").length;
+      const perFileFlat = Array.from(perFileFindings.values()).flat();
+      const taintCritical =
+        crossFileFindings.filter(f => f.severity === "critical").length +
+        perFileFlat.filter(f => f.severity === "critical").length;
+      const taintHigh =
+        crossFileFindings.filter(f => f.severity === "high").length +
+        perFileFlat.filter(f => f.severity === "high").length;
       const taintMedium = taintTotal - taintCritical - taintHigh;
       const taintSectionFindings: SectionFinding[] = crossFileFindings.map(f => ({
         ruleId: `TAINT:${f.sink.type}`,
@@ -445,7 +450,7 @@ export async function runFullAudit(
         for (const pf of findings) {
           taintSectionFindings.push({
             ruleId: `TAINT:${pf.sink.type}`,
-            severity: "medium",
+            severity: pf.severity,
             file,
             line: pf.source.line,
             name: `Tainted flow: ${pf.source.type} → ${pf.sink.type}`,
@@ -458,6 +463,11 @@ export async function runFullAudit(
         details: taintTotal === 0 ? "No tainted data flows" : `${taintTotal} tainted flow(s)`, sectionFindings: taintSectionFindings });
       for (const f of crossFileFindings) {
         allFindings.push({ ruleId: `TAINT:${f.sink.type}`, severity: f.severity, file: f.source.file, line: f.source.line });
+      }
+      for (const [file, findings] of perFileFindings) {
+        for (const pf of findings) {
+          allFindings.push({ ruleId: `TAINT:${pf.sink.type}`, severity: pf.severity, file, line: pf.source.line });
+        }
       }
     }
   } catch { sections.push({ name: "taint", status: "error", findings: 0, critical: 0, high: 0, medium: 0, details: "Analysis error" }); }

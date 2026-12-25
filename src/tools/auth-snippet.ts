@@ -58,17 +58,48 @@ export function detectAuthFramework(code: string, filePath?: string): AuthFramew
   return "generic";
 }
 
-export function authSnippetFor(framework: AuthFramework): AuthSnippet {
+export interface AuthSnippetOptions {
+  code?: string;
+  requestName?: string;
+}
+
+function usesSupabaseSsr(code: string): boolean {
+  return /@supabase\/ssr|createServerClient\s*\(|from\s+["'][^"']*supabase\/server["']/.test(code);
+}
+
+export function authSnippetFor(framework: AuthFramework, opts: AuthSnippetOptions = {}): AuthSnippet {
   switch (framework) {
-    case "supabase":
+    case "supabase": {
+      const reqName = opts.requestName === undefined
+        ? "request"
+        : (/^[A-Za-z_$][\w$]*$/.test(opts.requestName) ? opts.requestName : "");
+      if ((opts.code && usesSupabaseSsr(opts.code)) || (opts.requestName !== undefined && !reqName)) {
+        return {
+          framework,
+          imports: [
+            'import { createServerClient } from "@supabase/ssr"',
+            'import { cookies } from "next/headers"',
+          ],
+          lines: [
+            "const cookieStore = await cookies();",
+            "const supabaseAuth = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} } });",
+            "const { data: { user } } = await supabaseAuth.auth.getUser();",
+            'if (!user) return new Response("Unauthorized", { status: 401 });',
+          ],
+        };
+      }
       return {
         framework,
         imports: [],
         lines: [
-          "const { data: { user } } = await supabase.auth.getUser();",
-          'if (!user) return new Response("Unauthorized", { status: 401 });',
+          `const authHeader = ${reqName}.headers.get("authorization");`,
+          'const token = authHeader?.replace(/^Bearer\\s+/i, "");',
+          'if (!token) return new Response("Unauthorized", { status: 401 });',
+          "const { data: { user }, error: authError } = await supabase.auth.getUser(token);",
+          'if (authError || !user) return new Response("Unauthorized", { status: 401 });',
         ],
       };
+    }
     case "clerk":
       return {
         framework,
@@ -143,13 +174,39 @@ export function findHandlerBodyOpen(
   return null;
 }
 
+function usesServiceRoleClient(code: string): boolean {
+  return /(?:SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY|sb_secret_)/.test(code);
+}
+
+function hasRequestBoundSupabaseAuth(body: string, code: string): boolean {
+  if (/getUser\s*\(\s*[^)\s]/.test(body)) return true;
+  // A service_role client has no caller identity unless the request token is passed in.
+  if (usesServiceRoleClient(code)) return false;
+  const cookieBound =
+    /(?:createServerClient\s*\(|@supabase\/ssr|cookies\s*\()/.test(code) ||
+    /from\s+["'][^"']*supabase\/server["']/.test(code);
+  return cookieBound && /(?:getUser\s*\(|supabase\.auth)/.test(body);
+}
+
 /** True when the handler body around `line` already contains an auth guard. */
 export function handlerBodyHasAuth(code: string, line: number): boolean {
   const lines = code.split("\n");
   const loc = findHandlerBodyOpen(lines, line);
   if (!loc) return false;
   const body = lines.slice(loc.braceIndex, Math.min(lines.length, loc.braceIndex + 40)).join("\n");
-  return /(?:auth\s*\(|getServerSession|getUser\s*\(|currentUser\s*\(|requireAuth|getSession\s*\(|supabase\.auth)/.test(body);
+  if (/(?:auth\s*\(|getServerSession|currentUser\s*\(|requireAuth|getSession\s*\()/.test(body)) return true;
+  if (/(?:getUser\s*\(|supabase\.auth)/.test(body)) return hasRequestBoundSupabaseAuth(body, code);
+  return false;
+}
+
+/** First parameter name of the handler enclosing `line`, or empty when the handler takes none. */
+export function handlerRequestName(code: string, line: number): string {
+  const lines = code.split("\n");
+  const loc = findHandlerBodyOpen(lines, line);
+  if (!loc) return "";
+  const signature = lines.slice(loc.signatureIndex, loc.braceIndex + 1).join(" ");
+  const m = /\(\s*([A-Za-z_$][\w$]*)/.exec(signature);
+  return m?.[1] ?? "";
 }
 
 export function missingImports(code: string, imports: string[]): string[] {

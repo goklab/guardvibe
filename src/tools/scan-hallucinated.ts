@@ -486,7 +486,7 @@ export async function scanHallucinatedPackages(
 
 function renderMarkdown(r: HallucinationResult): string {
   const lines: string[] = [
-    "# GuardVibe Slopsquat / Hallucinated Package Report",
+    "# GuardVibe Dependency & Package Import Report",
     "",
     `Root: ${r.root}`,
     `Imported packages: ${r.importedCount} · Declared: ${r.declaredCount}`,
