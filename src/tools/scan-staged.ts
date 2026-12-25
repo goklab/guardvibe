@@ -2,6 +2,7 @@ import { execFileSync } from "child_process";
 import { extname, basename } from "path";
 import { formatFindingsJson, type Finding } from "./check-code.js";
 import { analyzeFileSecurity } from "./file-security.js";
+import { formatSarif } from "./export-sarif.js";
 import { getAddedLinesStaged, filterToAddedLines } from "./diff-aware.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { securityBanner } from "../utils/banner.js";
@@ -34,12 +35,12 @@ interface StagedResult {
 
 function getStagedFiles(cwd: string): string[] {
   try {
-    const output = execFileSync("git", ["diff", "--cached", "--name-only"], {
+    const output = execFileSync("git", ["diff", "--cached", "--name-only", "-z"], {
       cwd,
       encoding: "utf-8",
       timeout: 5000,
     });
-    return output.trim().split("\n").filter(Boolean);
+    return output.split("\0").filter(Boolean);
   } catch {
     return [];
   }
@@ -68,7 +69,7 @@ function detectLanguage(filePath: string): string | null {
 
 export function scanStaged(
   cwd: string = process.cwd(),
-  format: "markdown" | "json" = "markdown",
+  format: "markdown" | "json" | "sarif" = "markdown",
   rules?: SecurityRule[],
   opts: { diffAware?: boolean } = {},
 ): string {
@@ -77,7 +78,7 @@ export function scanStaged(
   const diffAware = opts.diffAware !== false;
   const stagedFiles = getStagedFiles(cwd);
 
-  if (stagedFiles.length === 0) {
+  if (stagedFiles.length === 0 && format !== "sarif") {
     return [
       "# GuardVibe Pre-Commit Report",
       "",
@@ -112,6 +113,12 @@ export function scanStaged(
     if (findings.length > 0) {
       results.push({ path: filePath, findings });
     }
+  }
+
+  if (format === "sarif") {
+    return formatSarif(results.flatMap(({ path, findings }) =>
+      findings.map(({ rule, line }) => ({ file: path, rule, line }))
+    ));
   }
 
   const scannedCount = stagedFiles.length - skippedFiles.length;
