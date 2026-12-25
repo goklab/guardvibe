@@ -116,7 +116,7 @@ function walkForSecrets(dir: string, recursive: boolean, results: string[], excl
   }
 }
 
-function findGitRoot(startDir: string): string | null {
+export function findGitRoot(startDir: string): string | null {
   let current = resolve(startDir);
 
   while (true) {
@@ -171,7 +171,7 @@ function isEnvCoveredByGitignore(envFile: string, gitignoreEntries: GitignoreEnt
  * Check if a file is ignored by git (in .gitignore) and not tracked.
  * Returns: "ignored" (safe), "tracked" (dangerous - committed secret), "unknown" (no git)
  */
-function getGitProtectionStatus(
+export function getGitProtectionStatus(
   filePath: string,
   gitRoot: string | null,
 ): "ignored" | "tracked" | "untracked-unignored" | "unknown" {

@@ -14,7 +14,7 @@ export const apiSecurityRules: SecurityRule[] = [
     pattern:
       /(?:findUnique|findFirst|findById|findOne|getOne)\s*\(\s*\{?\s*(?:where\s*:\s*\{)?\s*(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)/gi,
     languages: ["javascript", "typescript"],
-    fix: "Always include an ownership check: add the authenticated user's ID to the query filter (e.g., { where: { id, userId } }).",
+    fix: "Verify ownership before returning the resource: compare user.id === resource.ownerId, scope the query with { where: { id, userId } }, or enforce RLS.",
     fixCode:
       '// Always scope queries to the authenticated user\nconst { userId } = await auth();\nconst item = await prisma.item.findFirst({\n  where: { id: params.id, userId }, // ownership check!\n});\nif (!item) return new Response("Not Found", { status: 404 });',
     compliance: ["SOC2:CC6.6", "PCI-DSS:Req6.5.10", "HIPAA:§164.312(a)"],
@@ -29,7 +29,7 @@ export const apiSecurityRules: SecurityRule[] = [
     pattern:
       /(?:delete|update|destroy|remove)\s*\(\s*\{?\s*(?:where\s*:\s*\{)?\s*(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)(?:(?!userId|user_id|ownerId|owner_id|createdBy|created_by|author|authorId|author_id|email|userEmail|accountId|account_id|tenantId|tenant_id|orgId|org_id|organizationId|projectId|project_id|workspaceId|workspace_id|teamId|team_id)[\s\S]){0,200}?\}/gi,
     languages: ["javascript", "typescript"],
-    fix: "Include the authenticated user's ID in the where clause to prevent unauthorized modifications.",
+    fix: "Verify ownership before mutating: require user.id === resource.ownerId, include userId in the where clause, or enforce RLS.",
     fixCode:
       '// Scope mutations to the authenticated user\nconst { userId } = await auth();\nawait prisma.post.delete({\n  where: { id: params.id, userId }, // ownership!\n});',
     compliance: ["SOC2:CC6.6", "PCI-DSS:Req6.5.10", "HIPAA:§164.312(a)"],
@@ -44,9 +44,9 @@ export const apiSecurityRules: SecurityRule[] = [
     description:
       "Next.js Route Handler that performs data operations without any authentication check. API routes are publicly accessible by default.",
     pattern:
-      /export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|DELETE|PATCH)\s*\([^)]*\)\s*\{(?:(?!auth\s*\(|getServerSession|currentUser|getUser|requireAuth|requireAdmin|requireRole|isAuthenticated|verifyToken|checkAuth|clerkClient|getToken|session|protect|withAuth|verifyAuth|checkPermission|assertAuth|ensureAuth|guardAuth|validateAuth|authorize|checkSession|verifySession|validateSession|ensureAuthenticated)[\s\S]){10,}?(?:prisma|db|supabase|query|fetch|sql)\.\w+/g,
+      /export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|DELETE|PATCH)\s*\([^)]*\)\s*\{(?:(?!auth\s*\(|getServerSession|currentUser|requireAuth|requireAdmin|requireRole|isAuthenticated|verifyToken|checkAuth|clerkClient|getToken|session|protect|withAuth|verifyAuth|checkPermission|assertAuth|ensureAuth|guardAuth|validateAuth|authorize|checkSession|verifySession|validateSession|ensureAuthenticated)[\s\S]){10,}?(?:prisma|db|supabase|query|fetch|sql)\.\w+/g,
     languages: ["javascript", "typescript"],
-    fix: "Add authentication at the start of every Route Handler that reads or writes data.",
+    fix: "Add authentication as the first statement inside every Route Handler, then verify the caller owns the resource (user.id === resource.ownerId) or enforce RLS.",
     fixCode:
       'import { auth } from "@clerk/nextjs/server";\n\nexport async function GET() {\n  const { userId } = await auth();\n  if (!userId) return new Response("Unauthorized", { status: 401 });\n  // ... data access\n}',
     compliance: ["SOC2:CC6.6", "PCI-DSS:Req6.5.10"],

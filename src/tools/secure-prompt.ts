@@ -328,6 +328,43 @@ function triage(rawPrompt: string, stack: string[], surfaces: string[]): Triage 
   };
 }
 
+const FOREIGN_STACK_MARKERS: Array<{ id: string; keys: string[] }> = [
+  { id: "turso", keys: ["turso", "libsql"] },
+  { id: "neon", keys: ["neon"] },
+  { id: "convex", keys: ["convex"] },
+  { id: "uploadthing", keys: ["uploadthing"] },
+  { id: "clerk", keys: ["clerk"] },
+  { id: "stripe", keys: ["stripe"] },
+];
+
+function mentionsForeignStack(rule: SecurityRule, stack: string[]): boolean {
+  const text = `${rule.name} ${rule.description}`.toLowerCase();
+  return FOREIGN_STACK_MARKERS.some((m) => !stack.includes(m.id) && m.keys.some((k) => text.includes(k)));
+}
+
+function withIdorRequirement(
+  requirements: SecurePromptRequirement[],
+  surfaces: string[],
+  prompt: string,
+): SecurePromptRequirement[] {
+  const promptLower = prompt.toLowerCase();
+  const needsOwnership =
+    surfaces.includes("auth") ||
+    surfaces.includes("database") ||
+    /\b(?:idor|bola|by id|delete|update|account)\b/.test(promptLower);
+  if (!needsOwnership) return requirements;
+  if (requirements.some((r) => r.ruleId === "VG950" || /ownership/i.test(r.requirement))) {
+    return requirements;
+  }
+  const idor: SecurePromptRequirement = {
+    ruleId: "VG950",
+    title: "Ownership check (IDOR/BOLA)",
+    requirement: "Verify the authenticated user owns the resource (user.id === resource.ownerId), scope queries by owner id, or enforce RLS. Never fetch, update, or delete by id alone.",
+    severity: "high",
+  };
+  return [idor, ...requirements].slice(0, TRIAGE_CONFIG.maxRequirements);
+}
+
 /** Rank rules against the detected stack + surfaces; severity first, cap at maxRequirements. */
 export function matchRulesForPrompt(
   stack: string[],
@@ -346,6 +383,7 @@ export function matchRulesForPrompt(
     // python/go rules even when they cite a CVE in their name (e.g. Drizzle sql.raw
     // injection, Axios redirect leak, Hono SSE injection).
     if (!rule.languages.some((l) => CODE_LANGUAGES.includes(l))) continue;
+    if (mentionsForeignStack(rule, stack)) continue;
     const text = `${rule.name} ${rule.description}`.toLowerCase();
     let score = 0;
     for (const t of techDefs) {
@@ -477,7 +515,7 @@ function buildMarkdown(result: Omit<SecurePromptResult, "markdown">): string {
 
   lines.push(
     "",
-    "### intent_summary (HARD CONSTRAINT — preserve this intent exactly)",
+    "### intent_summary (preserve this intent)",
     `${result.intentSummary}`,
     "The rewritten prompt MUST preserve this intent exactly: no added features, no scope changes.",
   );
@@ -540,7 +578,7 @@ export function securePrompt(
   // NO_MOD short-circuits: original prompt untouched, no requirements computed.
   const securityRequirements = verdict === "NO_MOD"
     ? []
-    : matchRulesForPrompt(promptStack, detectedSurfaces, effectiveRules);
+    : withIdorRequirement(matchRulesForPrompt(promptStack, detectedSurfaces, effectiveRules), detectedSurfaces, rawPrompt);
   const ambiguities = verdict === "HEAVY_MOD" ? buildAmbiguities(detectedStack, detectedSurfaces) : [];
 
   const base = {

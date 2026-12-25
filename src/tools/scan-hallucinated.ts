@@ -25,7 +25,7 @@
  */
 import { readdirSync, lstatSync, readFileSync } from "fs";
 import { join, extname, resolve } from "path";
-import { detectTyposquat } from "../utils/typosquat.js";
+import { detectTyposquat, POPULAR_PACKAGES } from "../utils/typosquat.js";
 import { packageRoot } from "./reachability.js";
 import { assessPackageRisk, fetchRegistryStatus } from "./check-package-health.js";
 import { loadConfig } from "../utils/config.js";
@@ -288,7 +288,7 @@ export function collectDeclaredPackages(root: string, opts: { exclude?: string[]
 }
 
 const SIGNAL_FIX: Record<HallucinationSignal, string> = {
-  phantom_import: "This package is imported in source but is not in any package.json. If the import is real, add the dependency; if the AI invented it, remove the import or replace it with the genuine package.",
+  phantom_import: "This package is imported in source but is not listed in package.json. Add it as a dependency if the import is intentional, or remove the unused import.",
   typosquat: "This name closely resembles a popular package — verify it is the one you intend before installing. Use the official name.",
   deceptive_prefix: "This name uses a deceptive prefix/suffix of a popular package (a known supply-chain attack shape). Use the official package name.",
   nonexistent: "This package does NOT exist on the npm registry — almost certainly an AI hallucination. Remove the import or replace it with the real package.",
@@ -374,8 +374,10 @@ export function detectOffline(
       mergeFinding(map, name, signal, "critical", "offline", typo.similarTo);
     }
 
-    // phantom: imported in source, but not declared anywhere (and not a self/workspace pkg)
-    mergeFinding(map, name, "phantom_import", "high", "offline");
+    // Undeclared import: well-known packages are missing dependencies (medium).
+    // Unknown names stay high — they may be hallucinated until the registry confirms.
+    const known = POPULAR_PACKAGES.includes(name);
+    mergeFinding(map, name, "phantom_import", known ? "medium" : "high", "offline");
   }
 
   return sortFindings([...map.values()]);
@@ -390,7 +392,7 @@ const FLAG_TO_SIGNAL: Record<string, HallucinationSignal> = {
   deprecated: "deprecated",
 };
 const FLAG_SEVERITY: Record<HallucinationSignal, Severity> = {
-  phantom_import: "high", typosquat: "critical", deceptive_prefix: "critical",
+  phantom_import: "medium", typosquat: "critical", deceptive_prefix: "critical",
   nonexistent: "critical", new_package: "medium", low_adoption: "medium",
   single_maintainer: "high", unmaintained: "high", deprecated: "high",
 };
@@ -484,7 +486,7 @@ export async function scanHallucinatedPackages(
 
 function renderMarkdown(r: HallucinationResult): string {
   const lines: string[] = [
-    "# GuardVibe Slopsquat / Hallucinated Package Report",
+    "# GuardVibe Dependency & Package Import Report",
     "",
     `Root: ${r.root}`,
     `Imported packages: ${r.importedCount} · Declared: ${r.declaredCount}`,
@@ -494,10 +496,10 @@ function renderMarkdown(r: HallucinationResult): string {
     "",
   ];
   if (r.findings.length === 0) {
-    lines.push("No hallucinated, phantom, or slopsquatted packages detected.");
+    lines.push("No unlisted, typosquatted, or non-existent packages detected.");
     return lines.join("\n");
   }
-  lines.push(`**${r.findings.length} suspicious package(s):**`, "");
+  lines.push(`**${r.findings.length} package finding(s):**`, "");
   for (const f of r.findings) {
     lines.push(`## ${f.name} — ${f.severity.toUpperCase()} (${f.tier})`, "");
     lines.push(`- Signals: ${f.signals.join(", ")}`);

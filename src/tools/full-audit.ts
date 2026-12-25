@@ -23,6 +23,7 @@ import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
 import { walkJsFiles } from "../utils/safe-walk.js";
 import { detectConfigDrift } from "../utils/config.js";
+import { calculateScore, scoreToGrade, CRITICAL_SCORE_CAP, HIGH_SCORE_CAP } from "../utils/scoring.js";
 
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
@@ -209,16 +210,34 @@ export async function runFullAudit(
 
   // --- Section 1: Code scan ---
   try {
-    const codeJson = scanDirectory(projectRoot, true, [], "json", rules.length > 0 ? rules : undefined, undefined, full);
+    // Always collect the full finding list so the 50-finding scan cap cannot
+    // hide high/critical code issues after TAINT/SECRET rows are filtered out.
+    const codeJson = scanDirectory(projectRoot, true, [], "json", rules.length > 0 ? rules : undefined, undefined, true);
     const parsed = safeJsonParse(codeJson);
     if (parsed) {
-      const counts = parseSectionCounts(parsed);
       filesScanned = parsed.metadata?.filesScanned ?? 0;
       filesSkipped = parsed.metadata?.filesSkipped ?? 0;
-      score = parsed.summary?.score ?? 100;
-      const codeGrade = parsed.summary?.grade ?? "A";
-      const codeScore = parsed.summary?.score ?? 100;
-      const codeSectionFindings: SectionFinding[] = (parsed.findings ?? []).map((f: Record<string, unknown>) => ({
+      // scanDirectory now includes taint + secret findings so `scan .` matches `check`.
+      // Keep those in their dedicated audit sections to avoid double-counting.
+      const codeFindingsRaw = (parsed.findings ?? []).filter((f: Record<string, unknown>) => {
+        const id = String(f.id ?? "");
+        return !id.startsWith("TAINT:") && !id.startsWith("SECRET:");
+      });
+      const counts = {
+        findings: codeFindingsRaw.length,
+        critical: codeFindingsRaw.filter((f: Record<string, unknown>) => f.severity === "critical").length,
+        high: codeFindingsRaw.filter((f: Record<string, unknown>) => f.severity === "high").length,
+        medium: codeFindingsRaw.filter((f: Record<string, unknown>) => f.severity === "medium").length,
+      };
+      // Baseline score is code-only. Taint and secrets are deducted once in their sections.
+      const auditConfig = loadConfig(projectRoot);
+      score = calculateScore(counts.critical, counts.high, counts.medium, filesScanned || 1, {
+        densityModel: auditConfig.scoring?.densityModel,
+      });
+      const codeScore = score;
+      const codeGrade = scoreToGrade(score);
+      grade = codeGrade;
+      const allCodeSectionFindings: SectionFinding[] = codeFindingsRaw.map((f: Record<string, unknown>) => ({
         ruleId: (f.id ?? "unknown") as string,
         severity: f.severity as string,
         file: (f.file ?? "") as string,
@@ -226,7 +245,13 @@ export async function runFullAudit(
         name: f.name as string | undefined,
         fix: f.fix as string | undefined,
       }));
-      const codeTruncated = (counts.findings ?? 0) > codeSectionFindings.length;
+      const displayCap = full ? allCodeSectionFindings.length : 50;
+      const criticalHigh = allCodeSectionFindings.filter((f) => f.severity === "critical" || f.severity === "high");
+      const rest = allCodeSectionFindings.filter((f) => f.severity !== "critical" && f.severity !== "high");
+      const codeSectionFindings = full
+        ? allCodeSectionFindings
+        : [...criticalHigh, ...rest.slice(0, Math.max(0, displayCap - criticalHigh.length))];
+      const codeTruncated = codeSectionFindings.length < allCodeSectionFindings.length;
       sections.push({
         name: "code",
         status: "ok",
@@ -236,17 +261,17 @@ export async function runFullAudit(
         ...(codeTruncated
           ? {
               truncated: true,
-              truncationHint: `Showing top ${codeSectionFindings.length} of ${counts.findings} findings (sorted by severity). Call check_code on individual files for the rest, or use the CLI: npx guardvibe scan --format json.`,
+              truncationHint: `Showing ${codeSectionFindings.length} of ${counts.findings} findings. All critical and high findings are included. Call check_code on individual files for the rest, or use the CLI: npx guardvibe scan --full --format json.`,
             }
           : {}),
       });
-      for (const f of parsed.findings ?? []) {
+      for (const f of codeFindingsRaw) {
         allFindings.push({ ruleId: f.id ?? "unknown", severity: f.severity, file: f.file ?? "", line: f.line ?? 0 });
       }
-      if (parsed?.summary?.truncated) {
+      if (codeTruncated) {
         scanTruncated = true;
-        scanTotalFindings = parsed.summary.total ?? 0;
-        scanMaxFindings = parsed.summary.showing ?? 50;
+        scanTotalFindings = counts.findings;
+        scanMaxFindings = codeSectionFindings.length;
       }
     }
   } catch { sections.push({ name: "code", status: "error", findings: 0, critical: 0, high: 0, medium: 0, details: "Scan error" }); }
@@ -417,8 +442,13 @@ export async function runFullAudit(
       const { crossFileFindings, perFileFindings } = analyzeCrossFileTaint(jsFiles);
       const perFileCount = Array.from(perFileFindings.values()).reduce((sum, f) => sum + f.length, 0);
       const taintTotal = crossFileFindings.length + perFileCount;
-      const taintCritical = crossFileFindings.filter(f => f.severity === "critical").length;
-      const taintHigh = crossFileFindings.filter(f => f.severity === "high").length;
+      const perFileFlat = Array.from(perFileFindings.values()).flat();
+      const taintCritical =
+        crossFileFindings.filter(f => f.severity === "critical").length +
+        perFileFlat.filter(f => f.severity === "critical").length;
+      const taintHigh =
+        crossFileFindings.filter(f => f.severity === "high").length +
+        perFileFlat.filter(f => f.severity === "high").length;
       const taintMedium = taintTotal - taintCritical - taintHigh;
       const taintSectionFindings: SectionFinding[] = crossFileFindings.map(f => ({
         ruleId: `TAINT:${f.sink.type}`,
@@ -434,7 +464,7 @@ export async function runFullAudit(
         for (const pf of findings) {
           taintSectionFindings.push({
             ruleId: `TAINT:${pf.sink.type}`,
-            severity: "medium",
+            severity: pf.severity,
             file,
             line: pf.source.line,
             name: `Tainted flow: ${pf.source.type} → ${pf.sink.type}`,
@@ -447,6 +477,11 @@ export async function runFullAudit(
         details: taintTotal === 0 ? "No tainted data flows" : `${taintTotal} tainted flow(s)`, sectionFindings: taintSectionFindings });
       for (const f of crossFileFindings) {
         allFindings.push({ ruleId: `TAINT:${f.sink.type}`, severity: f.severity, file: f.source.file, line: f.source.line });
+      }
+      for (const [file, findings] of perFileFindings) {
+        for (const pf of findings) {
+          allFindings.push({ ruleId: `TAINT:${pf.sink.type}`, severity: pf.severity, file, line: pf.source.line });
+        }
       }
     }
   } catch { sections.push({ name: "taint", status: "error", findings: 0, critical: 0, high: 0, medium: 0, details: "Analysis error" }); }
@@ -490,7 +525,9 @@ export async function runFullAudit(
           file: "package.json",
           line: 0,
           name: `${f.name}: ${f.signals.join(", ")}${f.similarTo ? ` (did you mean ${f.similarTo}?)` : ""}`,
-          description: `Possible AI-hallucinated / slopsquatted package. Signals: ${f.signals.join(", ")}.`,
+          description: f.signals.includes("typosquat") || f.signals.includes("deceptive_prefix") || f.signals.includes("nonexistent")
+            ? `Possible typosquat or non-existent package. Signals: ${f.signals.join(", ")}.`
+            : `Unlisted dependency (imported but not in package.json). Signals: ${f.signals.join(", ")}.`,
           fix: f.fix,
         };
       });
@@ -521,7 +558,9 @@ export async function runFullAudit(
   const nonCodeMedium = totalMedium - (sections.find(s => s.name === "code")?.medium ?? 0);
   const deduction = (nonCodeCritical * 5) + (nonCodeHigh * 3) + (nonCodeMedium * 1);
   score = Math.max(0, score - deduction);
-  grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : score >= 25 ? "D" : "F";
+  if (totalCritical > 0) score = Math.min(score, CRITICAL_SCORE_CAP);
+  else if (totalHigh > 0) score = Math.min(score, HIGH_SCORE_CAP);
+  grade = scoreToGrade(score);
 
   const verdict = computeVerdict(totalCritical, totalHigh, totalMedium);
   const coverage = computeCoverage(filesScanned, filesSkipped, rulesApplied);
@@ -577,7 +616,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 1,
       tool: "scan_secrets",
       actions: [
-        "Look at sectionFindings above — each has file, line, description",
+        "Fix each finding listed under this section (file, line, description)",
         "For each: move hardcoded secret to .env, add file to .gitignore",
         "Verify: run `npx guardvibe audit --format json 2>&1 | head -1` — secrets count must be 0",
       ],
@@ -586,7 +625,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 2,
       tool: "scan_directory",
       actions: [
-        "Look at sectionFindings above — each has ruleId, file, line, fix",
+        "Fix each finding listed under this section (ruleId, file, line, fix)",
         "Read each file, apply the fix. Run `npx guardvibe explain <RULE_ID>` if unclear",
         "Verify each file: `npx guardvibe check <file> --format json` — must show 0 findings",
       ],
@@ -595,7 +634,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 3,
       tool: "scan_dependencies",
       actions: [
-        "Look at sectionFindings above — each has package name and CVE",
+        "Upgrade each vulnerable package listed under this section",
         "Run `npm update <package>` for each. If already latest, check for alternative package",
         "Verify: re-run audit — dependencies count must drop",
       ],
@@ -604,7 +643,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 4,
       tool: "audit_config",
       actions: [
-        "Look at sectionFindings above — each has ruleId, file, title, fix",
+        "Fix each finding listed under this section (ruleId, file, title, fix)",
         "Run `npx guardvibe explain <RULE_ID>` for each finding to get exact fix code",
         "Apply fixes to the listed files. Verify: re-run audit — config count must drop",
       ],
@@ -613,7 +652,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 5,
       tool: "analyze_cross_file_dataflow",
       actions: [
-        "Look at sectionFindings above — each shows source file:line → sink file:line",
+        "Fix each tainted flow listed under this section (source file:line → sink file:line)",
         "Add input validation (Zod) at source, or sanitization at sink",
         "Verify: re-run audit — taint count must be 0",
       ],
@@ -622,7 +661,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 6,
       tool: "auth_coverage",
       actions: [
-        "Look at sectionFindings above — each shows unprotected route path and file",
+        "Fix each unprotected route listed under this section (path and file)",
         "Add auth guard, or add to .guardviberc authExceptions: {\"path\": \"/route\", \"reason\": \"Public\"}",
         "Verify: `npx guardvibe auth-coverage --format json` — unprotected must be 0",
       ],
@@ -631,7 +670,7 @@ function buildInlineRemediationPlan(result: AuditResult): InlineRemediationStep[
       priority: 7,
       tool: "scan_hallucinated_packages",
       actions: [
-        "Look at sectionFindings above — each names a phantom-imported or typosquatted package",
+        "Fix each unlisted or typosquatted package named under this section",
         "For phantom imports: add the real dependency, or remove the import if the AI invented it. For typosquats: switch to the official package name",
         "Confirm existence/provenance: `npx guardvibe slopscan . --format json` (online), or add intentional names to .guardviberc slopscan.allow",
       ],
@@ -816,6 +855,39 @@ export function formatAuditResult(result: AuditResult, format: "markdown" | "jso
     lines.push(`| ${s.name} | ${statusIcon[s.status] ?? s.status} | ${s.findings} | ${s.critical} | ${s.high} | ${s.medium} | ${s.details} |`);
   }
 
+  for (const s of result.sections) {
+    const items = s.sectionFindings ?? [];
+    if (items.length === 0) continue;
+    lines.push(``);
+    lines.push(`## ${s.name} findings`);
+    lines.push(``);
+    if (s.name === "dependencies") {
+      const byPkg = new Map<string, { count: number; worst: string; ids: string[] }>();
+      const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+      for (const f of items) {
+        const pkg = (f.name ?? f.ruleId).split(":")[0]?.trim() || "unknown";
+        const cur = byPkg.get(pkg) ?? { count: 0, worst: f.severity, ids: [] };
+        cur.count++;
+        if ((rank[f.severity] ?? 9) < (rank[cur.worst] ?? 9)) cur.worst = f.severity;
+        if (cur.ids.length < 5) cur.ids.push(f.ruleId.replace(/^DEP:/, ""));
+        byPkg.set(pkg, cur);
+      }
+      for (const [pkg, info] of byPkg) {
+        lines.push(`- **${pkg}** — ${info.count} advisor${info.count === 1 ? "y" : "ies"} (worst: ${info.worst}): ${info.ids.join(", ")}${info.count > info.ids.length ? ", …" : ""}`);
+        lines.push(`  Fix: upgrade \`${pkg}\` to a patched release`);
+      }
+    } else {
+      for (const f of items) {
+        const loc = f.line > 0 ? `${f.file}:${f.line}` : f.file;
+        lines.push(`- [${f.severity.toUpperCase()}] ${f.ruleId} ${f.name ?? ""} — ${loc}`.replace(/\s+/g, " ").trim());
+        if (f.fix) lines.push(`  Fix: ${f.fix}`);
+      }
+    }
+    if (s.truncated) {
+      lines.push(`- … truncated. ${s.truncationHint ?? "Re-run with --full or inspect JSON sectionFindings."}`);
+    }
+  }
+
   if (result.truncation.truncated) {
     lines.push(``);
     lines.push(`## Truncation Notice`);
@@ -844,7 +916,7 @@ export function formatAuditResult(result: AuditResult, format: "markdown" | "jso
       lines.push(``);
       lines.push(`## Mandatory Remediation Plan`);
       lines.push(``);
-      lines.push(`> **FIX ALL ${plan.length} SECTIONS. Each section's sectionFindings has exact file, line, and fix. Process every finding. Re-run audit after ALL sections to verify.**`);
+      lines.push(`> **Fix all ${plan.length} sections. Each section lists its findings with file, line, and fix. Process every finding. Re-run audit after all sections to verify.**`);
       lines.push(``);
 
       for (const step of plan) {

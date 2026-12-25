@@ -8,7 +8,7 @@
 |------|-------------|
 | `check_code` | Analyze a code snippet for security issues |
 | `check_project` | Scan multiple files with security scoring (A-F) |
-| `scan_directory` | Scan a project directory from disk |
+| `scan_directory` | Scan a project directory from disk, including taint analysis and `.env` secrets |
 | `scan_staged` | Pre-commit scan of git-staged files — **diff-aware** (blocks only newly-staged lines; `diff_aware:false` for whole files) |
 | `scan_dependencies` | Check all dependencies for known CVEs (OSV) — annotates each vulnerable package with **reachability** (is it actually imported in your source?) |
 | `scan_secrets` | Detect leaked secrets, API keys, tokens |
@@ -30,7 +30,7 @@
 | `scan_config_change` | Compare config file versions to detect security downgrades |
 | `repo_security_posture` | Assess overall repository security posture and map sensitive areas |
 | `explain_remediation` | Get detailed remediation guidance with exploit scenarios and fix strategies |
-| `scan_file` | Real-time single-file scan — designed for post-edit hooks |
+| `scan_file` | Real-time single-file scan — designed for post-edit hooks. Canonical file scanner; `check_code` is for inline snippets |
 | `scan_changed_files` | Scan only git-changed files — for PRs and incremental CI; **diff-aware** (only newly-added lines; `diff_aware:false` for whole files) |
 | `security_stats` | Cumulative security dashboard — scans, fixes, grade trend over time |
 | `guardvibe_doctor` | **Host security audit** — CVE-2025-59536, CVE-2026-21852, MCP config, env scanner |
@@ -47,6 +47,8 @@
 | `scan_hallucinated_packages` | **Slopsquat / AI-hallucination detector** — flags phantom imports (imported but in no manifest) and typosquats fully offline + deterministic; online tier (on by default, disable with `online: false` / `--offline`) adds npm-registry truth (404 = nonexistent, brand-new low-download = slopsquat pattern). CLI: `npx guardvibe slopscan [path] --offline` |
 
 All scanning tools support `format: "json"` for machine-readable output.
+
+Canonical tools when several overlap: `scan_directory` (project), `scan_file` (one file), `scan_dependencies` (CVEs), `scan_hallucinated_packages` (unlisted/typosquat packages), `guardvibe_doctor` (host + `.env`), `scan_staged` (pre-commit), `secure_this` (verified auto-fix), `full_audit` (whole-repo verdict). Overlapping aliases (`check_project`, `check_dependencies`, `scan_changed_files`, `fix_code`) remain available for existing clients.
 
 ### Slopsquat / hallucinated-package detection
 
@@ -66,6 +68,7 @@ The offline tier is also a `full_audit` section (online never runs inside the au
 ```bash
 # Scanning
 npx guardvibe scan [path]            # Scan a directory for security issues
+npx guardvibe scan --staged          # Scan git-staged files (pre-commit gate)
 npx guardvibe scan . --format json   # JSON output for automation
 npx guardvibe check <file>           # Scan a single file
 npx guardvibe diff [base]            # Scan changed files — reports only newly-introduced issues

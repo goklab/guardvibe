@@ -1,5 +1,13 @@
 import { owaspRules, type SecurityRule } from "../data/rules/index.js";
 import { analyzeCode, type Finding } from "./check-code.js";
+import {
+  authSnippetFor,
+  buildHandlerAuthEdit,
+  detectAuthFramework,
+  findHandlerBodyOpen,
+  handlerParamNames,
+  missingImports,
+} from "./auth-snippet.js";
 
 export interface StructuredEdit {
   startLine: number;
@@ -45,7 +53,7 @@ export function fixCode(
     return "# GuardVibe Auto-Fix\n\n**Status:** No security issues found. Code is clean!";
   }
 
-  const suggestions = generateFixSuggestions(findings, code);
+  const suggestions = generateFixSuggestions(findings, code, filePath);
 
   if (format === "json") {
     return JSON.stringify({
@@ -58,7 +66,7 @@ export function fixCode(
   return formatFixMarkdown(suggestions);
 }
 
-function generateFixSuggestions(findings: Finding[], code: string): FixSuggestion[] {
+function generateFixSuggestions(findings: Finding[], code: string, filePath?: string): FixSuggestion[] {
   const lines = code.split("\n");
   const seen = new Set<string>();
   const suggestions: FixSuggestion[] = [];
@@ -71,7 +79,7 @@ function generateFixSuggestions(findings: Finding[], code: string): FixSuggestio
 
     const sourceLine = lines[finding.line - 1] || "";
     const patch = generatePatch(finding, sourceLine);
-    const edit = generateStructuredEdit(finding, sourceLine, lines);
+    const edit = generateStructuredEdit(finding, sourceLine, lines, code, filePath);
     const effort = estimateEffort(finding.rule.id);
 
     suggestions.push({
@@ -133,8 +141,8 @@ function generatePatch(finding: Finding, sourceLine: string): string | undefined
   }
 
   // --- Missing auth check -> add auth ---
-  if (["VG002", "VG010", "VG402", "VG420", "VG952"].includes(rule.id)) {
-    return '// Add auth check:\nconst { userId } = await auth();\nif (!userId) return new Response("Unauthorized", { status: 401 });';
+  if (["VG002", "VG402", "VG420", "VG952"].includes(rule.id)) {
+    return '// Add an auth check as the first statement inside the handler, then verify ownership (user.id === resource.ownerId) or enforce RLS.';
   }
 
   // --- Missing input validation -> add Zod ---
@@ -337,11 +345,13 @@ function generatePatch(finding: Finding, sourceLine: string): string | undefined
 function generateStructuredEdit(
   finding: Finding,
   sourceLine: string,
-  _lines: string[],
+  lines: string[],
+  code: string,
+  filePath?: string,
 ): StructuredEdit | undefined {
   const { rule, line } = finding;
   const trimmed = sourceLine.trim();
-  if (!trimmed) return undefined;
+  if (!trimmed && !["VG002", "VG402", "VG420", "VG952"].includes(rule.id)) return undefined;
 
   // --- Hardcoded credentials → env var ---
   if (["VG001", "VG062", "VG060", "VG506", "VG514", "VG517", "VG603",
@@ -400,15 +410,19 @@ function generateStructuredEdit(
     };
   }
 
-  // --- Missing auth → add auth check before the line ---
+  // --- Missing auth → insert the guard as the first statement INSIDE the handler ---
   if (["VG002", "VG402", "VG420", "VG952"].includes(rule.id)) {
-    const indent = sourceLine.match(/^(\s*)/)?.[1] || "  ";
-    return {
-      startLine: line, endLine: line,
-      oldText: sourceLine,
-      newText: `${indent}const { userId } = await auth();\n${indent}if (!userId) return new Response("Unauthorized", { status: 401 });\n${sourceLine}`,
-      imports: ['import { auth } from "@clerk/nextjs/server"'],
-    };
+    const params = handlerParamNames(code, line);
+    const snippet = authSnippetFor(detectAuthFramework(code, filePath), {
+      code,
+      requestName: params.requestName,
+      responseName: params.responseName,
+    });
+    const loc = findHandlerBodyOpen(lines, line);
+    if (!loc) return undefined;
+    const edit = buildHandlerAuthEdit(lines, loc, snippet.lines);
+    if (!edit) return undefined;
+    return { ...edit, imports: missingImports(code, snippet.imports) };
   }
 
   // --- Browser-mode AI SDK init flag → drop ---

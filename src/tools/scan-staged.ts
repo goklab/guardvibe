@@ -1,32 +1,10 @@
 import { execFileSync } from "child_process";
-import { extname, basename } from "path";
 import { formatFindingsJson, type Finding } from "./check-code.js";
-import { analyzeFileSecurity } from "./file-security.js";
+import { analyzeFileAtPath, detectFileLanguage } from "./file-security.js";
 import { formatSarif } from "./export-sarif.js";
 import { getAddedLinesStaged, filterToAddedLines } from "./diff-aware.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { securityBanner } from "../utils/banner.js";
-
-const EXTENSION_MAP: Record<string, string> = {
-  ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
-  ".ts": "typescript", ".tsx": "typescript", ".mts": "typescript", ".cts": "typescript",
-  ".py": "python", ".go": "go", ".html": "html",
-  ".sql": "sql", ".sh": "shell", ".bash": "shell",
-  ".yml": "yaml", ".yaml": "yaml", ".tf": "terraform",
-  ".toml": "toml", ".json": "json",
-};
-
-const CONFIG_FILE_MAP: Record<string, string> = {
-  "vercel.json": "vercel-config",
-  "next.config.js": "nextjs-config",
-  "next.config.mjs": "nextjs-config",
-  "next.config.ts": "nextjs-config",
-  "docker-compose.yml": "docker-compose",
-  "docker-compose.yaml": "docker-compose",
-  "fly.toml": "fly-config",
-  "render.yaml": "render-config",
-  "netlify.toml": "netlify-config",
-};
 
 interface StagedResult {
   path: string;
@@ -59,12 +37,7 @@ function getStagedContent(filePath: string, cwd: string): string | null {
 }
 
 function detectLanguage(filePath: string): string | null {
-  const ext = extname(filePath).toLowerCase();
-  if (EXTENSION_MAP[ext]) return EXTENSION_MAP[ext];
-  if (basename(filePath).startsWith("Dockerfile") || ext === ".dockerfile") return "dockerfile";
-  const configLang = CONFIG_FILE_MAP[basename(filePath)];
-  if (configLang) return configLang;
-  return null;
+  return detectFileLanguage(filePath);
 }
 
 export function scanStaged(
@@ -103,7 +76,7 @@ export function scanStaged(
       continue;
     }
 
-    let findings = analyzeFileSecurity(content, language, undefined, filePath, cwd, rules);
+    let findings = analyzeFileAtPath(content, filePath, cwd, rules);
     if (diffAware) {
       const added = getAddedLinesStaged(filePath, cwd);
       const kept = filterToAddedLines(findings, added);

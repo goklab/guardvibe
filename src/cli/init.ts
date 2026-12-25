@@ -35,20 +35,30 @@ function extractPinnedVersion(config: unknown): string | null {
   return null;
 }
 
-const platforms: Record<string, { path: string; description: string }> = {
-  claude: {
-    path: join(process.cwd(), ".mcp.json"),
-    description: "Claude Code (.mcp.json)",
-  },
-  gemini: {
-    path: join(homedir(), ".gemini", "settings.json"),
-    description: "Gemini CLI (~/.gemini/settings.json)",
-  },
-  cursor: {
-    path: join(process.cwd(), ".cursor", "mcp.json"),
-    description: "Cursor (.cursor/mcp.json)",
-  },
-};
+function geminiConfigPath(global: boolean): string {
+  return global
+    ? join(homedir(), ".gemini", "settings.json")
+    : join(process.cwd(), ".gemini", "settings.json");
+}
+
+function platformsFor(globalGemini: boolean): Record<string, { path: string; description: string }> {
+  return {
+    claude: {
+      path: join(process.cwd(), ".mcp.json"),
+      description: "Claude Code (.mcp.json)",
+    },
+    gemini: {
+      path: geminiConfigPath(globalGemini),
+      description: globalGemini
+        ? "Gemini CLI (~/.gemini/settings.json)"
+        : "Gemini CLI (.gemini/settings.json)",
+    },
+    cursor: {
+      path: join(process.cwd(), ".cursor", "mcp.json"),
+      description: "Cursor (.cursor/mcp.json)",
+    },
+  };
+}
 
 const SECURITY_RULES = `## Security Rules (enforced by GuardVibe MCP)
 
@@ -194,22 +204,24 @@ function setupGeminiGuide(): void {
   }
 }
 
-function setupSecurityGuide(platformName: string): void {
+function setupSecurityGuide(platformName: string, gitignoreMcp: boolean): void {
   if (platformName === "claude") setupClaudeGuide();
   else if (platformName === "cursor") setupCursorGuide();
   else if (platformName === "gemini") setupGeminiGuide();
 
-  const gitignoreEntries: Record<string, string[]> = {
-    claude: [".mcp.json", ".claude/", "CLAUDE.md"],
-    cursor: [".cursor/", ".cursorrules"],
-    gemini: ["GEMINI.md"],
-  };
-  const entries = gitignoreEntries[platformName] || [];
-  entries.push(".guardvibe/");
-  if (entries.length > 0) addToGitignore(entries);
+  const entries = [".guardvibe/"];
+  if (gitignoreMcp) {
+    const gitignoreEntries: Record<string, string[]> = {
+      claude: [".mcp.json", ".claude/", "CLAUDE.md"],
+      cursor: [".cursor/", ".cursorrules"],
+      gemini: [".gemini/", "GEMINI.md"],
+    };
+    entries.push(...gitignoreEntries[platformName]);
+  }
+  addToGitignore(entries);
 }
 
-function setupPlatform(name: string): boolean {
+function setupPlatform(name: string, platforms: Record<string, { path: string; description: string }>, gitignoreMcp: boolean): boolean {
   const platform = platforms[name];
   if (!platform) return false;
 
@@ -234,7 +246,7 @@ function setupPlatform(name: string): boolean {
       } else {
         console.log(`  [OK] GuardVibe already up-to-date in ${platform.description} (v${pkg.version})`);
       }
-      setupSecurityGuide(name);
+      setupSecurityGuide(name, gitignoreMcp);
       return true;
     }
     servers["guardvibe"] = GUARDVIBE_MCP_CONFIG;
@@ -248,12 +260,17 @@ function setupPlatform(name: string): boolean {
   }
 
   console.log(`  [OK] Added MCP server to ${platform.description}`);
-  setupSecurityGuide(name);
+  setupSecurityGuide(name, gitignoreMcp);
   return true;
 }
 
 export function runInit(args: string[]): void {
-  const platform = args[0]?.toLowerCase();
+  const flags = new Set(args.filter(a => a.startsWith("--")).map(a => a.toLowerCase()));
+  const platform = args.find(a => !a.startsWith("--"))?.toLowerCase();
+  const globalGemini = flags.has("--global");
+  const gitignoreMcp = flags.has("--gitignore");
+  const platforms = platformsFor(globalGemini);
+
   if (!platform) {
     console.error("  [ERR] Please specify a platform: claude, gemini, cursor, or all");
     process.exit(1);
@@ -261,12 +278,23 @@ export function runInit(args: string[]): void {
 
   console.log(`\n  GuardVibe Security Setup\n`);
 
+  if (platform === "gemini" || platform === "all") {
+    if (globalGemini) {
+      console.log("  [WARN] Writing Gemini MCP config to ~/.gemini/settings.json (global).");
+    } else {
+      console.log("  [INFO] Writing project-local .gemini/settings.json. Pass --global to update ~/.gemini/settings.json.");
+    }
+  }
+  if (!gitignoreMcp) {
+    console.log("  [INFO] MCP config files are left tracked by git. Pass --gitignore to add them to .gitignore.");
+  }
+
   if (platform === "all") {
     for (const name of Object.keys(platforms)) {
-      setupPlatform(name);
+      setupPlatform(name, platforms, gitignoreMcp);
     }
   } else if (platforms[platform]) {
-    setupPlatform(platform);
+    setupPlatform(platform, platforms, gitignoreMcp);
   } else {
     console.error(`  [ERR] Unknown platform: ${platform}. Available: claude, gemini, cursor, all`);
     process.exit(1);
