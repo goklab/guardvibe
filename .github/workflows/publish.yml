@@ -57,6 +57,8 @@ jobs:
           git fetch --no-tags origin main:refs/remotes/origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - run: npm ci --ignore-scripts
+      - name: Audit runtime dependencies (blocking on high/critical)
+        run: npm audit --omit=dev --audit-level=high
       - run: npm audit --audit-level=moderate
       # scripts/release-gate.mjs runs `npm test` via execSync with the default 1 MiB
       # maxBuffer; the suite TAP output exceeds that and the gate fails even when
@@ -79,8 +81,83 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  security-gate:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read
+    steps:
+      - name: Block publish on open CodeQL high/critical alerts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TMP_OUT=$(mktemp)
+          TMP_ERR=$(mktemp)
+          if ! gh api --paginate --slurp "repos/${REPO}/code-scanning/alerts?state=open&per_page=100" > "$TMP_OUT" 2> "$TMP_ERR"; then
+            echo "Failed to query CodeQL alerts API:" >&2
+            cat "$TMP_ERR" >&2
+            exit 1
+          fi
+          node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8").trim();
+            const alerts = raw ? JSON.parse(raw).flat() : [];
+            const blocking = alerts.filter((a) => {
+              const sec = String(a?.rule?.security_severity_level ?? "").toLowerCase();
+              return sec === "high" || sec === "critical";
+            });
+            console.log(`Open CodeQL alerts: ${alerts.length} total, ${blocking.length} high/critical.`);
+            if (blocking.length > 0) {
+              for (const a of blocking.slice(0, 20)) {
+                console.error(`  #${a.number} [${a.rule?.security_severity_level}] ${a.rule?.id} (${a.most_recent_instance?.location?.path ?? "unknown"})`);
+              }
+              console.error("Publish blocked: resolve open CodeQL high/critical alerts before releasing.");
+              process.exit(1);
+            }
+          ' "$TMP_OUT"
+
+      - name: Block publish on open Dependabot high/critical alerts (or require manual checklist)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+        run: |
+          set -euo pipefail
+          TMP_OUT=$(mktemp)
+          TMP_ERR=$(mktemp)
+          if gh api --paginate --slurp "repos/${REPO}/dependabot/alerts?state=open&severity=high,critical&per_page=100" > "$TMP_OUT" 2> "$TMP_ERR"; then
+            node -e '
+              const fs = require("fs");
+              const raw = fs.readFileSync(process.argv[1], "utf8").trim();
+              const alerts = raw ? JSON.parse(raw).flat() : [];
+              console.log(`Open Dependabot high/critical alerts: ${alerts.length}`);
+              if (alerts.length > 0) {
+                for (const a of alerts.slice(0, 20)) {
+                  console.error(`  #${a.number} [${a.security_advisory?.severity}] ${a.dependency?.package?.name ?? "unknown"}`);
+                }
+                console.error("Publish blocked: resolve open Dependabot high/critical alerts before releasing.");
+                process.exit(1);
+              }
+            ' "$TMP_OUT"
+          else
+            echo "Dependabot alerts API unreadable with GITHUB_TOKEN (expected when vulnerability-alerts permission is unavailable):" >&2
+            cat "$TMP_ERR" >&2
+            if printf '%s' "$RELEASE_BODY" | grep -Eiq -- '- \[x\] Dependabot high/critical alerts reviewed'; then
+              echo "Manual checklist confirmed in release body: - [x] Dependabot high/critical alerts reviewed"
+            else
+              echo "Publish blocked: Dependabot alerts API could not be read automatically." >&2
+              echo "Review open Dependabot alerts in the Security tab and add this checked line to the release body:" >&2
+              echo "  - [x] Dependabot high/critical alerts reviewed" >&2
+              exit 1
+            fi
+          fi
+
   publish:
-    needs: verify
+    needs: [verify, security-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-publish
