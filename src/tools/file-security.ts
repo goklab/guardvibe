@@ -16,15 +16,17 @@
  * findings that land on a line a regex rule already covers are dropped to avoid
  * double-reporting.
  *
- * NOTE: this is intentionally NOT wired into the directory `scanDirectory` path, because
- * `full-audit` already runs the code, secrets and taint sections separately — adding them
- * to `scanDirectory` would double-count inside `audit`.
+ * Directory scans (`scanDirectory`) also use this analyzer so SSRF and path
+ * traversal are reported on `scan .`. `full-audit` filters TAINT:/SECRET:
+ * findings out of the code section to avoid double-counting those dedicated
+ * sections.
  */
-import { basename } from "path";
+import { basename, extname } from "path";
 import { analyzeCode, type Finding } from "./check-code.js";
 import { analyzeTaint, type TaintFinding } from "./taint-analysis.js";
 import { scanContent, type SecretFinding } from "./scan-secrets.js";
-import { isExcludedFilename, looksMinified } from "../utils/constants.js";
+import { isExcludedFilename, looksMinified, EXTENSION_MAP, CONFIG_FILE_MAP } from "../utils/constants.js";
+import { isEnvFile } from "../utils/env-file.js";
 import type { SecurityRule } from "../data/rules/types.js";
 
 const TAINT_OWASP: Record<string, string> = {
@@ -51,7 +53,7 @@ const TAINT_REGEX_OVERLAP: Record<string, Set<string>> = {
 
 // Regex rules that already report a hardcoded secret; drop a secret-pattern hit on the
 // same line as one of these to avoid double-reporting.
-const SECRET_REGEX_OVERLAP = new Set(["VG001", "VG062", "VG003", "VG506"]);
+const SECRET_REGEX_OVERLAP = new Set(["VG001", "VG062", "VG003", "VG506", "VG603"]);
 
 // Mirrors analyzeCode's test-file skip for credential rules — fixtures legitimately
 // embed fake keys (e.g. a test PEM for a crypto unit test). Real keys in production
@@ -78,7 +80,7 @@ function taintToFinding(t: TaintFinding): Finding {
   return { rule, match: t.sink.code, line: t.sink.line, confidence: "medium" };
 }
 
-function secretToFinding(s: SecretFinding): Finding {
+export function secretToFinding(s: SecretFinding): Finding {
   const rule: SecurityRule = {
     id: `SECRET:${s.provider}`,
     name: `Hardcoded secret: ${s.provider}`,
@@ -141,4 +143,42 @@ export function analyzeFileSecurity(
   }
 
   return [...regexFindings, ...taintFindings, ...secretFindings];
+}
+
+/** Secret-only findings for dotenv files, which have no language grammar. */
+export function analyzeEnvFile(content: string, filePath: string): Finding[] {
+  const findings: Finding[] = [];
+  const seen = new Set<string>();
+  for (const s of scanContent(content, filePath)) {
+    const key = `${s.provider}:${s.line}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    findings.push(secretToFinding(s));
+  }
+  return findings;
+}
+
+export function detectFileLanguage(filePath: string): string | null {
+  if (isEnvFile(filePath)) return "env";
+  const name = basename(filePath);
+  const ext = extname(filePath).toLowerCase();
+  if (EXTENSION_MAP[ext]) return EXTENSION_MAP[ext];
+  if (name.startsWith("Dockerfile") || name.endsWith(".dockerfile")) return "dockerfile";
+  return CONFIG_FILE_MAP[name] ?? null;
+}
+
+/**
+ * Analyze a file on disk by path: dotenv secrets, or the combined regex + taint
+ * + secret analyzer for source files.
+ */
+export function analyzeFileAtPath(
+  content: string,
+  filePath: string,
+  configDir?: string,
+  rules?: SecurityRule[],
+): Finding[] {
+  if (isEnvFile(filePath)) return analyzeEnvFile(content, filePath);
+  const language = detectFileLanguage(filePath);
+  if (!language) return [];
+  return analyzeFileSecurity(content, language, undefined, filePath, configDir, rules);
 }

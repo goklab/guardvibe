@@ -37,6 +37,7 @@ function printUsage(): void {
 
   Commands:
     npx guardvibe scan [path]        Scan a directory for security issues
+    npx guardvibe scan --staged      Scan git-staged files (pre-commit gate; --fail-on critical by default)
     npx guardvibe diff [base]        Scan changed files; reports only newly-introduced issues (--all-lines for whole files)
     npx guardvibe check <file>       Scan a single file for security issues
     npx guardvibe doctor [path]      Run host security audit
@@ -79,7 +80,7 @@ function printUsage(): void {
   MCP Platforms:
     claude    Claude Code (.claude.json + CLAUDE.md + hooks)
     cursor    Cursor (.cursor/mcp.json + .cursorrules)
-    gemini    Gemini CLI (~/.gemini/settings.json + GEMINI.md)
+    gemini    Gemini CLI (project .gemini/settings.json + GEMINI.md; --global writes ~/.gemini)
     all       All platforms at once
 
   Supported File Types:
@@ -88,6 +89,7 @@ function printUsage(): void {
 
   Examples:
     npx guardvibe scan .
+    npx guardvibe scan --staged
     npx guardvibe scan ./src --format json
     npx guardvibe doctor
     npx guardvibe doctor --scope host

@@ -34,7 +34,7 @@
     "prepare": "npm run build",
     "lint": "eslint src/",
     "test": "node --import tsx --test tests/**/*.test.ts",
-    "test:coverage": "c8 --reporter=lcov --reporter=text node --import tsx --test tests/**/*.test.ts",
+    "test:coverage": "c8 --reporter=lcov --reporter=text node --import tsx --test tests/**/*.test.ts && node -e \"require('fs').rmSync('coverage/tmp',{recursive:true,force:true})\"",
     "gate": "node scripts/release-gate.mjs",
     "intel": "node scripts/intel-check.mjs"
   },

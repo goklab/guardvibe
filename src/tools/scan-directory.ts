@@ -1,14 +1,35 @@
 import { createRequire } from "module";
 import { readFileSync, statSync } from "fs";
-import { extname, basename, resolve } from "path";
+import { basename, resolve } from "path";
 import { createHash, randomUUID } from "crypto";
-import { analyzeCode, type Finding } from "./check-code.js";
+import { type Finding } from "./check-code.js";
+import { analyzeFileAtPath } from "./file-security.js";
+import { findGitRoot, getGitProtectionStatus } from "./scan-secrets.js";
+import { isEnvFile } from "../utils/env-file.js";
 import { loadConfig } from "../utils/config.js";
 import type { SecurityRule } from "../data/rules/types.js";
-import { DEFAULT_EXCLUDES, EXTENSION_MAP, CONFIG_FILE_MAP } from "../utils/constants.js";
+import { DEFAULT_EXCLUDES } from "../utils/constants.js";
+import { builtinRules } from "../data/rules/index.js";
 import { walkDirectory } from "../utils/walk-directory.js";
 import { securityBanner } from "../utils/banner.js";
 import { calculateScore, scoreToGrade } from "../utils/scoring.js";
+
+/**
+ * Local gitignored `.env` files are normal. Directory scans keep those secrets
+ * visible at low severity so `scan .` does not fail CI. Tracked or unignored
+ * `.env` files, and `.env.example` files that contain real secrets, stay
+ * critical/high. `check .env` still reports the original severity.
+ */
+function downgradeIgnoredEnvSecrets(filePath: string, scanRoot: string, findings: Finding[]): Finding[] {
+  if (!isEnvFile(filePath) || findings.length === 0) return findings;
+  const name = basename(filePath);
+  if (/(?:example|sample|template)/i.test(name)) return findings;
+  if (getGitProtectionStatus(filePath, findGitRoot(scanRoot)) !== "ignored") return findings;
+  return findings.map((finding) => {
+    if (finding.rule.severity !== "critical" && finding.rule.severity !== "high") return finding;
+    return { ...finding, rule: { ...finding.rule, severity: "low" } };
+  });
+}
 
 const require = createRequire(import.meta.url);
 const pkg = require("../../package.json") as { version: string };
@@ -125,17 +146,11 @@ export function scanDirectory(
       const content = readFileSync(filePath, "utf-8");
       fileHashes[filePath] = hashContent(content);
 
-      const ext = extname(filePath).toLowerCase();
-      let language = EXTENSION_MAP[ext];
-      if (!language && (basename(filePath).startsWith("Dockerfile") || ext === ".dockerfile")) {
-        language = "dockerfile";
-      }
-      if (!language) {
-        language = CONFIG_FILE_MAP[basename(filePath)];
-      }
-      if (!language) continue;
-
-      const findings = analyzeCode(content, language, undefined, filePath, scanRoot, rules);
+      const findings = downgradeIgnoredEnvSecrets(
+        filePath,
+        scanRoot,
+        analyzeFileAtPath(content, filePath, scanRoot, rules),
+      );
       if (findings.length > 0) {
         scanResults.push({ path: filePath, findings });
       }
@@ -150,7 +165,7 @@ export function scanDirectory(
     scanId,
     timestamp: new Date().toISOString(),
     guardvibeVersion: GUARDVIBE_VERSION,
-    ruleCount: effectiveRules.length > 0 ? effectiveRules.length : 239,
+    ruleCount: effectiveRules.length > 0 ? effectiveRules.length : builtinRules.length,
     scanDurationMs,
     filesScanned: filePaths.length - skippedFiles.length,
     filesSkipped: skippedFiles.length,

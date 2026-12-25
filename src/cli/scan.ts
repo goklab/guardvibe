@@ -81,12 +81,9 @@ export async function runDirectoryScan(targetPath: string, flags: Record<string,
     safeWriteOutput(baselineFile, result);
   }
 
-  // `scan <dir>` is a report; it gates only when --fail-on is explicitly requested
-  // (the pre-commit gate is `scan --staged`, which gates by default).
-  if (flags["fail-on"]) {
-    const failOn = getStringFlag(flags, "fail-on") ?? "critical";
-    if (shouldFail(result, failOn)) process.exitCode = 1;
-  }
+  // Default gate matches --help and `check` / `scan --staged`: critical findings exit 1.
+  const failOn = getStringFlag(flags, "fail-on") ?? "critical";
+  if (shouldFail(result, failOn)) process.exitCode = 1;
 }
 
 export async function runDiffScan(requestedBase: string | undefined, flags: Record<string, string | true>): Promise<void> {
@@ -216,7 +213,6 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
 
 export async function runFileCheck(filePath: string, flags: Record<string, string | true>): Promise<void> {
   const { renderFindings } = await import("../tools/check-code.js");
-  const { analyzeFileSecurity } = await import("../tools/file-security.js");
 
   const resolved = resolve(filePath);
   if (!existsSync(resolved)) {
@@ -225,25 +221,16 @@ export async function runFileCheck(filePath: string, flags: Record<string, strin
   }
 
   const content = readFileSync(resolved, "utf-8");
-  const ext = extname(resolved).toLowerCase();
-
-  const extMap: Record<string, string> = {
-    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
-    ".ts": "typescript", ".tsx": "typescript", ".mts": "typescript", ".cts": "typescript",
-    ".py": "python", ".go": "go", ".html": "html", ".sql": "sql",
-    ".sh": "shell", ".bash": "shell", ".yml": "yaml", ".yaml": "yaml",
-    ".tf": "terraform", ".toml": "toml", ".json": "json",
-  };
-
-  let language = extMap[ext];
-  if (!language && basename(resolved).startsWith("Dockerfile")) language = "dockerfile";
+  const { detectFileLanguage, analyzeFileAtPath } = await import("../tools/file-security.js");
+  const language = detectFileLanguage(resolved);
   if (!language) {
-    console.error(`  [ERR] Unsupported file type: ${ext}`);
+    const ext = extname(resolved).toLowerCase();
+    console.error(`  [ERR] Unsupported file type: ${ext || basename(resolved)}`);
     process.exit(1);
   }
 
   const format = validateFormat(flags, ["markdown", "json", "sarif", "buddy", "agent"]);
-  const findings = analyzeFileSecurity(content, language, undefined, resolved, undefined);
+  const findings = analyzeFileAtPath(content, resolved, undefined);
   let result: string;
   if (format === "sarif") {
     const { formatSarif } = await import("../tools/export-sarif.js");

@@ -6,7 +6,7 @@
 import { lstatSync, readdirSync } from "fs";
 import { join, extname, resolve } from "path";
 import { isPathInside } from "./safe-path.js";
-import { EXTENSION_MAP, CONFIG_FILE_MAP, isExcludedFilename } from "./constants.js";
+import { EXTENSION_MAP, CONFIG_FILE_MAP, isExcludedFilename, isDotEnvFilename } from "./constants.js";
 
 /**
  * Recursively walk a directory, collecting file paths that match
@@ -68,6 +68,10 @@ export function walkDirectory(
         matched = true;
       }
       if (CONFIG_FILE_MAP[entry.name] && !results.includes(fullPath)) {
+        results.push(fullPath);
+        matched = true;
+      }
+      if (isDotEnvFilename(entry.name) && !results.includes(fullPath)) {
         results.push(fullPath);
         matched = true;
       }

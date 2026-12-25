@@ -5,6 +5,34 @@ All notable changes to GuardVibe are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed — end-to-end scan, MCP, and CLI quality
+
+- Directory scans (`scan .` / `scan_directory`) now run taint analysis and `.env` secret detection, so SSRF and path traversal are reported on the default project scan.
+- `scan .` exits 1 on critical findings by default, matching `--help`, `check`, and `scan --staged`.
+- MCP `scan_file` `format=agent` exact edits insert auth as the first statement inside the route handler and choose Supabase, Clerk, Auth.js, or Express snippets from project context. Module-level auth snippets no longer silence VG420.
+- VG010 no longer labels `exec(` command injection as SQL injection.
+- `check .env` and `scan .` report dotenv secrets; `doctor` no longer reports Clean when project secrets are present.
+- VG002 and auth-coverage skip inherently public endpoints and pages (login, signup, webhook, health, homepage).
+- Unlisted well-known packages are reported as missing dependencies at medium severity instead of high-severity slopsquat alerts.
+- `.guardvibe/stats.json` is written only at the project root.
+- Audit text output lists section findings and no longer refers to missing `sectionFindings above`. Duplicate secret findings on the same line are collapsed; dependency CVEs are summarized per package.
+- MCP `tools/list` descriptions are shorter, imperative wording is reduced, and tools include `readOnlyHint` / `idempotentHint` annotations. All 39 tool names remain for compatibility.
+- `init gemini` writes project-local `.gemini/settings.json` unless `--global` is passed. MCP config files are no longer added to `.gitignore` unless `--gitignore` is passed.
+- CLI and MCP directory scans report the same rule count.
+- IDOR/BOLA findings and `secure_prompt` recommend ownership checks (`user.id === resource.ownerId` / RLS).
+- `--help` documents `scan --staged`. Bare stdio invocation notes on stderr that the MCP server is running.
+- Supabase exact edits authenticate the incoming request with a Bearer token (`getUser(token)`) or cookie-bound `@supabase/ssr` client. A bare `getUser()` on a `service_role` client no longer silences VG420.
+- `doctor` lists only skipped files that exist, and reports hardcoded JWT secrets in source files such as `src/lib/auth.ts`.
+- Phantom-import reports use the heading "Dependency & Package Import Report". Taint findings use the same severity in `audit` and `scan .`. `secure_prompt` states intent preservation without "HARD CONSTRAINT" wording.
+- `scan .` keeps gitignored, untracked `.env` secrets at low severity so a local env file does not fail CI. Tracked or unignored `.env` files, and `.env.example` files with real secrets, stay critical/high. `check .env` still reports the original severity.
+- Auth exact edits expand one-line handlers so the guard stays inside the body, and Express snippets use the handler's actual request/response parameter names.
+- `full_audit` keeps every high/critical code finding past the display cap and scores taint/secret findings once. High findings cap the audit score at B/75 and critical findings cap it at C/60, matching `scan .`.
+- Auth exact edits keep destructured route params and return types intact, and an applied Express guard clears VG002.
+- Auth coverage excludes intentionally public routes from the unprotected tally without labeling them as guarded.
+- Coverage uploads now keep only the lcov report, so patch coverage reflects the TypeScript sources.
+
 ## [3.101.0] - 2026-12-25
 
 ### Added — 4 rules from daily intel: unzipper, webpack-dev-middleware, openclaw, chrome-devtools-axi (750 → 754 rules)

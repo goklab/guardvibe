@@ -34,33 +34,28 @@ function findFix(parsed: any, ruleId: string) {
 describe("fix-code structured edits (coverage)", () => {
   // --- lines 404-412: missing-auth structured edit (VG002/VG402/VG420/VG952) ---
   for (const id of ["VG002", "VG402", "VG420", "VG952"]) {
-    it(`${id}: inserts auth guard before the matched line with clerk import`, () => {
-      // Indented line so the indent-capture branch runs (sourceLine.match(/^(\s*)/)).
+    it(`${id}: inserts auth guard inside the handler body`, () => {
       const code = "function handler() {\n    const data = MATCH_ME();\n}";
       const parsed = runJson(code, [rule({ id, pattern: /MATCH_ME/g })]);
       const fix = findFix(parsed, id);
       assert(fix, `${id} should produce a fix`);
       assert(fix.edit, `${id} should produce a structured edit`);
-      assert.strictEqual(fix.edit.startLine, 2);
-      assert.strictEqual(fix.edit.endLine, 2);
+      assert.strictEqual(fix.edit.startLine, 1);
+      assert.strictEqual(fix.edit.endLine, 1);
+      assert(fix.edit.oldText.includes("function handler()"), "edit targets the handler opening");
+      assert(fix.edit.newText.includes("function handler() {"), "handler signature stays in place");
       assert(
-        fix.edit.newText.includes("const { userId } = await auth();"),
-        "edit inserts auth() call"
+        /function handler\(\) \{\n\s+.*(?:getSession|getUser|auth\()/.test(fix.edit.newText),
+        "auth guard is the first statement inside the handler",
       );
       assert(
-        fix.edit.newText.includes('return new Response("Unauthorized", { status: 401 })'),
-        "edit inserts 401 guard"
+        fix.edit.newText.includes('status: 401') || fix.edit.newText.includes("Unauthorized"),
+        "edit inserts 401 guard",
       );
-      // Original line preserved at the end of the replacement.
       assert(
-        fix.edit.newText.endsWith("    const data = MATCH_ME();"),
-        "edit keeps the original line after the guard"
+        !(fix.edit.imports ?? []).some((i: string) => i.includes("clerk")),
+        "must not suggest Clerk unless the project uses Clerk",
       );
-      // Indentation of the original line is propagated to the inserted guard.
-      assert(fix.edit.newText.includes("    const { userId }"), "preserves indentation");
-      assert.deepStrictEqual(fix.edit.imports, [
-        'import { auth } from "@clerk/nextjs/server"',
-      ]);
     });
   }
 

@@ -90,6 +90,7 @@ describe("CLI SARIF selection and severity gates", () => {
     assert.equal(run(["check", "only.js"], 1).results.length, 1);
     assert.equal(run(["scan", "only.js", "--fail-on", "none"], 0).results.length, 1);
     run(["scan", ".", "--fail-on", "high"], 1);
-    run(["scan", "."], 0);
+    run(["scan", "."], 1);
+    run(["scan", ".", "--fail-on", "none"], 0);
   });
 });

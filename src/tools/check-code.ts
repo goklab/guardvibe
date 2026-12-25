@@ -5,7 +5,9 @@ import { customAuthGuardPattern } from "./auth-coverage.js";
 import { loadIgnoreFile, isIgnored } from "../utils/ignore.js";
 import { securityBanner } from "../utils/banner.js";
 import { looksMinified } from "../utils/constants.js";
+import { isPublicFilePath, isPublicHttpPath, routePathFromMatch } from "../utils/public-routes.js";
 import { paramReachesSink, bolaOwnershipGuarded, bolaMutationGuarded, regexpArgIsConstant } from "./ast-engine.js";
+import { handlerBodyHasAuth } from "./auth-snippet.js";
 
 export interface Finding {
   rule: SecurityRule;
@@ -588,12 +590,17 @@ export function analyzeCode(
       if (hasWebhookVerification) continue;
     }
 
-    // Skip auth rules when code has any auth guard pattern (naming-agnostic)
-    if (codeHasAuthGuard && authRuleIds.has(rule.id)) continue;
+    // Skip Express-style auth rules when the file already has an auth guard.
+    // VG420/VG952 are handler-scoped: a module-level `await auth()` must not
+    // silence an unprotected route handler.
+    if (codeHasAuthGuard && (rule.id === "VG002" || rule.id === "VG402")) continue;
 
     // Skip auth rules for intentionally public endpoints
-    // /api/public/*, health checks, config endpoints, recache/warmup
-    if (authRuleIds.has(rule.id) && filePath && /(?:\/api\/public\/|\/health|\/config|\/recache|\/warmup|\/ping|\/status)/i.test(filePath)) continue;
+    // /api/public/*, health checks, login/signup/register/webhook, config, recache/warmup
+    if (authRuleIds.has(rule.id) && filePath && (
+      /(?:\/api\/public\/|\/health|\/config|\/recache|\/warmup|\/ping|\/status)/i.test(filePath) ||
+      isPublicFilePath(filePath)
+    )) continue;
 
     // Skip admin role rules when code has any role/permission check
     if (codeHasRoleCheck && adminRoleRuleIds.has(rule.id)) continue;
@@ -917,6 +924,12 @@ export function analyzeCode(
 
       if (isLineSuppressed(suppressions, lineNumber, rule.id)) continue;
 
+      if ((rule.id === "VG420" || rule.id === "VG952" || rule.id === "VG002" || rule.id === "VG402") && handlerBodyHasAuth(code, lineNumber)) continue;
+      if (rule.id === "VG002") {
+        const routePath = routePathFromMatch(match[0]);
+        if (routePath && isPublicHttpPath(routePath)) continue;
+      }
+
       // VG950 (BOLA find-by-id): suppress when AST proves the query is ownership-guarded —
       // an ownership field in the WHERE clause (non-param value) or a post-fetch ownership
       // comparison against the session. Precise where the regex can't be: it ignores a
@@ -1047,7 +1060,12 @@ export function analyzeCode(
         if (slugPair && /^[A-Z]/.test(slugPair[1])) {
           const parts = slugPair[2].split("-");
           const isKebabSlug = parts.length >= 2 && parts.every(p => p.length > 0 && /^[a-z]+$/.test(p));
-          if (isKebabSlug) continue;
+          // Credential-named constants are secrets even when the value is hyphenated
+          // (`JWT_SECRET = "hardcoded-jwt-secret-value"`). Enum/error slugs still skip.
+          const credentialConst =
+            (/^[A-Z][A-Z0-9_]*$/.test(slugPair[1]) && /(?:SECRET|PASSWORD|TOKEN|KEY|CREDENTIAL)/.test(slugPair[1])) ||
+            /^(?:jwt)?(?:secret|password|token|apiKey|privateKey)$/i.test(slugPair[1]);
+          if (isKebabSlug && !credentialConst) continue;
         }
         // Skip values explicitly marked as mock/placeholder — `DAILY_API_KEY = "MOCK_DAILY_API_KEY"`,
         // `apiKey: "your-api-key-here"`. A value literally named as a placeholder is not a secret.
@@ -1293,6 +1311,11 @@ export function analyzeCode(
         const triggerWord = triggerWordMatch ? triggerWordMatch[1].toLowerCase() : "";
         const isWeakTrigger = triggerWord === "get" || triggerWord === "run" || triggerWord === "all";
         if (isWeakTrigger && !hasSqlKeyword) continue;
+        // Bare `exec(` / `execSync(` is command execution, not SQL. sqlite/db.exec
+        // is a method call (`db.exec(...)`) and stays in the SQL family.
+        const isBareExec = /(?<!\.)\bexec(?:Sync)?\s*\(/.test(matchedLine) || /(?<!\.)\bexec(?:Sync)?\s*\(/.test(match[0]);
+        const isChildProcess = /(?:child_process|node:child_process)/.test(code);
+        if ((isBareExec || (isChildProcess && /\bexec(?:Sync)?\s*\(/.test(matchedLine))) && !hasSqlKeyword) continue;
       }
 
       // Skip XSS-family rules (VG012/VG408/VG042/VG852) when a lint-suppression
@@ -1542,6 +1565,11 @@ function isDuplicatePair(a: Finding, b: Finding): boolean {
   const aIsCors = a.rule.name.includes("CORS");
   const bIsCors = b.rule.name.includes("CORS");
   if (aIsCors && bIsCors) return true;
+  // Same secret on the same line reported by two credential rules (VG001+VG062, VG003+VG603)
+  const secretIds = new Set(["VG001", "VG003", "VG062", "VG506", "VG603"]);
+  const aIsSecret = secretIds.has(a.rule.id) || a.rule.id.startsWith("SECRET:");
+  const bIsSecret = secretIds.has(b.rule.id) || b.rule.id.startsWith("SECRET:");
+  if (aIsSecret && bIsSecret) return true;
   // Both are admin role check rules — VG426+VG957 duplicate case
   const adminPatterns = ["Admin", "Role Check", "Role Verification"];
   const aIsAdmin = adminPatterns.some(p => a.rule.name.includes(p));
@@ -1557,6 +1585,16 @@ function isDuplicatePair(a: Finding, b: Finding): boolean {
 
 /** Check if rule A is more specific than rule B (framework rules > core rules). */
 function isMoreSpecific(a: Finding, b: Finding): boolean {
+  const secretRank = (id: string): number => {
+    if (id === "VG001" || id === "VG003") return 3;
+    if (id === "VG062" || id === "VG506" || id === "VG603") return 2;
+    if (id.startsWith("SECRET:")) return 1;
+    return 0;
+  };
+  const sa = secretRank(a.rule.id);
+  const sb = secretRank(b.rule.id);
+  if (sa > 0 && sb > 0 && sa !== sb) return sa > sb;
+
   const prefixOrder = (id: string): number => {
     const num = parseInt(id.replace("VG", ""), 10);
     if (num >= 400 && num < 500) return 3; // nextjs-specific

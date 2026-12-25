@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
-import { join, resolve } from "path";
+import { join } from "path";
+import { findProjectRoot } from "../utils/project-root.js";
 
 // ─── Types ────────────────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ function getTodayKey(): string {
 }
 
 function statsDir(projectRoot: string): string {
-  return join(resolve(projectRoot), ".guardvibe");
+  return join(findProjectRoot(projectRoot), ".guardvibe");
 }
 
 function statsPath(projectRoot: string): string {

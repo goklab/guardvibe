@@ -1,10 +1,10 @@
 import { createRequire } from "module";
 import { readFileSync, statSync } from "fs";
-import { extname, basename, isAbsolute, resolve } from "path";
-import { analyzeCode } from "./check-code.js";
+import { isAbsolute, resolve } from "path";
+import { analyzeFileAtPath, detectFileLanguage } from "./file-security.js";
 import { loadConfig } from "../utils/config.js";
 import type { SecurityRule } from "../data/rules/types.js";
-import { EXTENSION_MAP, DEFAULT_EXCLUDES } from "../utils/constants.js";
+import { DEFAULT_EXCLUDES } from "../utils/constants.js";
 import { walkDirectory } from "../utils/walk-directory.js";
 
 const _require = createRequire(import.meta.url);
@@ -40,12 +40,9 @@ export function exportSarif(path: string, rules?: SecurityRule[]): string {
       const stat = statSync(filePath);
       if (stat.size > config.scan.maxFileSize) continue;
       const content = readFileSync(filePath, "utf-8");
-      const ext = extname(filePath).toLowerCase();
-      let language = EXTENSION_MAP[ext];
-      if (!language && basename(filePath).startsWith("Dockerfile")) language = "dockerfile";
-      if (!language) continue;
+      if (!detectFileLanguage(filePath)) continue;
 
-      const findings = analyzeCode(content, language, undefined, filePath, scanRoot, rules);
+      const findings = analyzeFileAtPath(content, filePath, scanRoot, rules);
 
       for (const { rule, line } of findings) {
         results.push({ file: filePath, rule, line });
