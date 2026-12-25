@@ -163,7 +163,7 @@ function skipQuoted(src: string, start: number): number {
 function matchOpenParen(src: string, closeIdx: number): number {
   let depth = 0;
   for (let i = closeIdx; i >= 0; i--) {
-    const ch = src[i] ?? "";
+    const ch = src[i];
     if (ch === ")") depth++;
     else if (ch === "(") {
       depth--;
@@ -177,7 +177,7 @@ function matchOpenParen(src: string, closeIdx: number): number {
 function matchParen(src: string, openIdx: number): number {
   let depth = 0;
   for (let i = openIdx; i < src.length; i++) {
-    const ch = src[i] ?? "";
+    const ch = src[i];
     if (ch === "'" || ch === '"' || ch === "`") {
       i = skipQuoted(src, i) - 1;
       continue;
@@ -193,7 +193,7 @@ function matchParen(src: string, openIdx: number): number {
 
 function skipWs(src: string, start: number): number {
   let i = start;
-  while (i < src.length && /\s/.test(src[i] ?? "")) i++;
+  while (i < src.length && /\s/.test(src[i])) i++;
   return i;
 }
 
@@ -204,7 +204,7 @@ function skipReturnType(src: string, start: number): number {
   let brace = 0;
   let paren = 0;
   while (i < src.length) {
-    const ch = src[i] ?? "";
+    const ch = src[i];
     if (ch === "'" || ch === '"' || ch === "`") {
       i = skipQuoted(src, i);
       continue;
@@ -226,11 +226,11 @@ function skipReturnType(src: string, start: number): number {
 function offsetToLineCol(lines: string[], signatureIndex: number, offset: number): { line: number; column: number } {
   let remaining = offset;
   for (let i = signatureIndex; i < lines.length; i++) {
-    const len = (lines[i] ?? "").length;
+    const len = lines[i].length;
     if (remaining <= len) return { line: i, column: remaining };
     remaining -= len + 1;
   }
-  return { line: lines.length - 1, column: (lines[lines.length - 1] ?? "").length };
+  return { line: lines.length - 1, column: lines[lines.length - 1].length };
 }
 
 /**
@@ -242,18 +242,17 @@ function findBodyBrace(
   signatureIndex: number,
 ): { line: number; column: number } | null {
   const src = lines.slice(signatureIndex).join("\n");
-  const signature = lines[signatureIndex] ?? "";
+  const signature = lines[signatureIndex];
   let paramOpen = -1;
   if (/(?:app|router)\.(?:get|post|put|delete|patch|use)\s*\(/.test(signature)) {
     const callOpen = src.indexOf("(");
-    if (callOpen < 0) return null;
     const callClose = matchParen(src, callOpen);
     const callEnd = callClose < 0 ? src.length : callClose;
     const call = src.slice(0, callEnd);
     const arrow = call.lastIndexOf("=>");
     if (arrow >= 0) {
       let j = arrow - 1;
-      while (j >= 0 && /\s/.test(call[j] ?? "")) j--;
+      while (j >= 0 && /\s/.test(call[j])) j--;
       if (call[j] === ")") paramOpen = matchOpenParen(call, j);
     } else {
       const fnAt = call.lastIndexOf("function");
@@ -285,7 +284,7 @@ export function findHandlerBodyOpen(
   const start = Math.min(Math.max(line - 1, 0), lines.length - 1);
   let signatureIndex = -1;
   for (let i = start; i >= 0; i--) {
-    if (HANDLER_RE.test(lines[i] ?? "")) {
+    if (HANDLER_RE.test(lines[i])) {
       signatureIndex = i;
       break;
     }
@@ -294,10 +293,12 @@ export function findHandlerBodyOpen(
 
   const brace = findBodyBrace(lines, signatureIndex);
   if (!brace) return null;
-  const indentMatch = (lines[brace.line + 1] ?? "").match(/^(\s*)/);
+  const nextLine = lines[brace.line + 1];
+  const indentMatch = nextLine ? nextLine.match(/^(\s*)/) : null;
+  const braceIndent = lines[brace.line].match(/^(\s*)/);
   const bodyIndent = indentMatch && indentMatch[1].length > 0
     ? indentMatch[1]
-    : `${((lines[brace.line] ?? "").match(/^(\s*)/)?.[1] ?? "")}  `;
+    : `${braceIndent ? braceIndent[1] : ""}  `;
   return { signatureIndex, braceIndex: brace.line, braceColumn: brace.column, bodyIndent };
 }
 
@@ -335,7 +336,7 @@ export function handlerParamNames(code: string, line: number): { requestName: st
   const signature = lines.slice(loc.signatureIndex, loc.braceIndex + 1).join(" ");
   const pairs = [...signature.matchAll(/\(\s*([A-Za-z_$][\w$]*)\s*,\s*([A-Za-z_$][\w$]*)/g)];
   const lastPair = pairs.at(-1);
-  if (lastPair) return { requestName: lastPair[1] ?? "", responseName: lastPair[2] ?? "res" };
+  if (lastPair) return { requestName: lastPair[1], responseName: lastPair[2] };
   const first = /\(\s*([A-Za-z_$][\w$]*)/.exec(signature);
   return { requestName: first?.[1] ?? "", responseName: "res" };
 }
@@ -354,7 +355,7 @@ export function buildHandlerAuthEdit(
   loc: { braceIndex: number; braceColumn?: number; bodyIndent: string },
   guardLines: string[],
 ): { startLine: number; endLine: number; oldText: string; newText: string } | null {
-  const braceLine = lines[loc.braceIndex] ?? "";
+  const braceLine = lines[loc.braceIndex];
   const open = loc.braceColumn ?? braceLine.indexOf("{");
   if (open < 0 || braceLine[open] !== "{") return null;
   const guard = guardLines.map((l) => `${loc.bodyIndent}${l}`).join("\n");
@@ -363,7 +364,7 @@ export function buildHandlerAuthEdit(
   if (close >= 0) {
     const body = afterOpen.slice(0, close).trim();
     if (body.includes("{") && !body.includes("}")) return null;
-    const indent = braceLine.match(/^(\s*)/)?.[1] ?? "";
+    const indent = braceLine.match(/^(\s*)/)![1];
     const bodyLine = body ? `${loc.bodyIndent}${body}\n` : "";
     return {
       startLine: loc.braceIndex + 1,

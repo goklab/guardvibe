@@ -32,6 +32,7 @@ import { isEnvFile } from "../../src/utils/env-file.js";
 import { detectFileLanguage, analyzeFileAtPath } from "../../src/tools/file-security.js";
 import { exportSarif, formatSarif } from "../../src/tools/export-sarif.js";
 import { securePrompt } from "../../src/tools/secure-prompt.js";
+import { runFileCheck } from "../../src/cli/scan.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(prefix: string): string {
@@ -619,6 +620,39 @@ describe("remaining patch branches", () => {
     assert(quotedLoc);
     assert.equal(quotedReturn[0]![quotedLoc!.braceColumn], "{");
 
+    assert.equal(findHandlerBodyOpen(["export async function GET(req: Request"], 1), null);
+    assert.equal(findHandlerBodyOpen(["export async function GET(req: Request)"], 1), null);
+    assert.equal(findHandlerBodyOpen(["app.get('/x'"], 1), null);
+    assert.equal(findHandlerBodyOpen(["app.get('/x', handler)"], 1), null);
+    assert.equal(findHandlerBodyOpen(["export async function GET(req: Request) : Promise<Response>"], 1), null);
+    const unterminated = ["export async function GET(req: Request, label = \"open) {"];
+    assert.equal(findHandlerBodyOpen(unterminated, 1), null);
+    const nestedReturn = [
+      "export async function GET(req: Request): Promise<{ ok: true } | \"no\"> {",
+      "  return Response.json({ ok: true });",
+      "}",
+    ];
+    assert(findHandlerBodyOpen(nestedReturn, 2));
+    const fnReturn = [
+      "export async function GET(req: Request): Promise<(id: string) => Response> {",
+      "  return () => Response.json({ ok: true });",
+      "}",
+    ];
+    assert(findHandlerBodyOpen(fnReturn, 2));
+    const arrowReturn = [
+      "export const GET = async (req: Request): Promise<Response> => {",
+      "  return Response.json({ ok: true });",
+      "};",
+    ];
+    assert(findHandlerBodyOpen(arrowReturn, 2));
+    const spacedArrow = [
+      "app.get('/accounts', (request, response) =>",
+      "{",
+      "  response.send('ok');",
+      "});",
+    ];
+    assert(findHandlerBodyOpen(spacedArrow, 3));
+
     const noFollow = ["export async function GET() {"];
     const noFollowLoc = findHandlerBodyOpen(noFollow, 1);
     assert(noFollowLoc);
@@ -718,7 +752,7 @@ describe("remaining patch branches", () => {
     assert(formatted.includes("Fix: rotate"));
   });
 
-  it("covers env medium findings, sarif skips, and unsupported check targets", () => {
+  it("covers env medium findings, sarif skips, and unsupported check targets", async () => {
     const dir = makeTmp("gv-env-med-");
     execFileSync("git", ["init"], { cwd: dir, stdio: "pipe" });
     writeFileSync(join(dir, ".gitignore"), ".env\n");
@@ -760,20 +794,36 @@ describe("remaining patch branches", () => {
     const secrets = `const JWT_SECRET = "hardcoded-jwt-secret-value";\nconst api_key = "${liveKey}";\n`;
     analyzeCode(secrets, "javascript", undefined, "src/secrets.ts");
 
+    const bare = makeTmp("gv-noext-");
+    const bareFile = join(bare, "README");
+    writeFileSync(bareFile, "plain\n");
+    const originalExit = process.exit;
+    process.exit = ((code?: number) => {
+      throw new Error(`exit ${code ?? 0}`);
+    }) as typeof process.exit;
+    try {
+      await assert.rejects(() => runFileCheck(bareFile, {}), /exit 1/);
+    } finally {
+      process.exit = originalExit;
+    }
+    writeFileSync(join(bare, "notes.unknown"), "plain\n");
+    assert.equal(exportSarif(join(bare, "notes.unknown")), exportSarif(join(bare, "notes.unknown")));
+
     const owned = securePrompt("Add a Next.js API route that deletes a user account by id after an ownership check with user.id === resource.ownerId");
     assert(owned.securityRequirements.filter(r => r.ruleId === "VG950").length <= 1);
     const alreadyOwned = securePrompt("Add a Next.js API route that deletes an account by id", {
       rules: [{
         id: "VG950",
-        name: "Missing ownership check",
+        name: "Missing IDOR ownership check",
         severity: "high",
         owasp: "A01:2025 Broken Access Control",
-        description: "API route deletes a record by id without an ownership check.",
+        description: "API route deletes a record by id without an ownership check or idor guard.",
         pattern: /never-match-ownership/,
         languages: ["javascript", "typescript"],
         fix: "Verify ownership before deleting the record.",
       }],
     });
     assert.equal(alreadyOwned.securityRequirements.filter(r => r.ruleId === "VG950").length, 1);
+    assert(alreadyOwned.securityRequirements.some(r => r.requirement.includes("Verify ownership before deleting")));
   });
 });

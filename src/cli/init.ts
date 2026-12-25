@@ -216,7 +216,7 @@ function setupSecurityGuide(platformName: string, gitignoreMcp: boolean): void {
       cursor: [".cursor/", ".cursorrules"],
       gemini: [".gemini/", "GEMINI.md"],
     };
-    entries.push(...(gitignoreEntries[platformName] || []));
+    entries.push(...gitignoreEntries[platformName]);
   }
   addToGitignore(entries);
 }
