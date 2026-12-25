@@ -9,7 +9,9 @@ import {
   authSnippetFor,
   detectAuthFramework,
   findHandlerBodyOpen,
+  buildHandlerAuthEdit,
   handlerBodyHasAuth,
+  handlerParamNames,
   handlerRequestName,
   missingImports,
 } from "../../src/tools/auth-snippet.js";
@@ -108,6 +110,8 @@ describe("auth-snippet branches", () => {
 
     const invalidName = authSnippetFor("supabase", { requestName: "123bad" });
     assert(invalidName.lines.some(l => l.includes("cookies()")));
+    const defaultReq = authSnippetFor("supabase");
+    assert(defaultReq.lines.some(l => l.includes("request.headers.get(\"authorization\")")));
 
     assert(authSnippetFor("clerk").imports[0]?.includes("@clerk/nextjs"));
     assert(authSnippetFor("nextauth").lines[0]?.includes("getServerSession"));
@@ -160,6 +164,16 @@ describe("auth-snippet branches", () => {
     ].join("\n");
     assert.equal(handlerBodyHasAuth(cookieBound, 4), true);
 
+    const serverHelper = [
+      'import { createClient } from "@/utils/supabase/server";',
+      "export async function GET(req: Request) {",
+      "  const supabase = await createClient();",
+      "  const { data: { user } } = await supabase.auth.getUser();",
+      "  await supabase.from('accounts').select();",
+      "}",
+    ].join("\n");
+    assert.equal(handlerBodyHasAuth(serverHelper, 5), true);
+
     const cookieAuthEvent = [
       "cookies();",
       "export async function GET(req: Request) {",
@@ -178,6 +192,20 @@ describe("auth-snippet branches", () => {
     assert.equal(handlerBodyHasAuth(clerk, 3), true);
     assert.equal(handlerBodyHasAuth("export async function GET() {\n  await prisma.user.findMany();\n}", 2), false);
     assert.equal(handlerBodyHasAuth("const x = 1;", 1), false);
+    assert.deepEqual(handlerParamNames("app.get('/x', (request, response) => {\n  db.query('1');\n})", 2), {
+      requestName: "request",
+      responseName: "response",
+    });
+    assert.equal(handlerParamNames("const x = 1;", 1).requestName, "");
+    const oneLine = buildHandlerAuthEdit(
+      ["export async function GET(req: Request) { return Response.json({ ok: true }); }"],
+      { braceIndex: 0, bodyIndent: "  " },
+      ['if (!user) return new Response("Unauthorized", { status: 401 });'],
+    );
+    assert(oneLine);
+    assert(oneLine!.newText.includes("{\n"));
+    assert(oneLine!.newText.trimEnd().endsWith("}"));
+    assert.equal(buildHandlerAuthEdit(["no brace"], { braceIndex: 0, bodyIndent: "  " }, ["x"]), null);
 
     assert.deepEqual(missingImports("import x from 'a'", ['import { y } from "b"', "plain-import"]), [
       'import { y } from "b"',
@@ -242,6 +270,13 @@ describe("doctor skipped files and source JWT secrets", () => {
     } finally {
       chmodSync(secretFile, 0o644);
     }
+  });
+
+  it("skips high-entropy .env values that are not credential-shaped", () => {
+    const dir = makeTmp("gv-doc-entropy-");
+    writeFileSync(join(dir, ".env"), "NOTE=abcdefghijklmnopqrstuvwxyz0123456789ABCD\n");
+    const parsed = JSON.parse(doctor(dir, "project", "json"));
+    assert(!parsed.findings.some((f: { description?: string }) => /High-Entropy Secret/.test(f.description ?? "") && /NOTE=/.test(f.description ?? "")));
   });
 });
 
@@ -377,6 +412,27 @@ describe("polish: phantom heading, public routes, helpers", () => {
     const finding = (section?.sectionFindings ?? []).find(f => (f.name ?? "").includes("leftpad-helper"));
     assert(finding, `expected phantom finding, got ${JSON.stringify(section)}`);
     assert(finding!.description?.includes("Unlisted dependency"));
+
+    writeFileSync(join(dir, "index.ts"), 'import x from "expres";\n');
+    const squat = await runFullAudit(dir, { skipDeps: true, skipSecrets: true, full: true });
+    const squatSection = squat.sections.find(s => s.name === "hallucinated-packages");
+    const squatFinding = (squatSection?.sectionFindings ?? []).find(f => (f.name ?? "").includes("expres"));
+    assert(squatFinding?.description?.includes("typosquat") || squatFinding?.description?.includes("non-existent"));
+  });
+
+  it("truncates medium code findings while keeping the truncation hint", async () => {
+    const dir = makeTmp("gv-audit-cap-");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }));
+    const lines = ['"use server";'];
+    for (let i = 0; i < 60; i++) lines.push(`export async function action${i}() { return ${i}; }`);
+    writeFileSync(join(dir, "actions.ts"), lines.join("\n") + "\n");
+    const audit = await runFullAudit(dir, { skipDeps: true, skipSecrets: true });
+    const code = audit.sections.find(s => s.name === "code");
+    assert(code, "code section present");
+    if ((code!.findings ?? 0) > 50) {
+      assert.equal(code!.truncated, true);
+      assert((code!.sectionFindings ?? []).length <= Math.max(50, code!.critical + code!.high));
+    }
   });
 
   it("classifies public and private routes", () => {
@@ -438,6 +494,8 @@ describe("polish: phantom heading, public routes, helpers", () => {
     assert(!result.markdown.includes("HARD CONSTRAINT"));
     const owned = securePrompt("Add a Next.js API route that deletes a user account by id after verifying ownership with user.id === resource.ownerId");
     assert(owned.securityRequirements.some(r => r.ruleId === "VG950" || /ownership/i.test(r.requirement)));
+    const already = securePrompt("Build a Next.js dashboard that lists the current user's orders from Postgres with Prisma, and check ownership so user.id === resource.ownerId before returning a row");
+    assert(already.securityRequirements.filter(r => r.ruleId === "VG950").length <= 1);
   });
 });
 

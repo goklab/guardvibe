@@ -2,9 +2,10 @@ import { owaspRules, type SecurityRule } from "../data/rules/index.js";
 import { analyzeCode, type Finding } from "./check-code.js";
 import {
   authSnippetFor,
+  buildHandlerAuthEdit,
   detectAuthFramework,
   findHandlerBodyOpen,
-  handlerRequestName,
+  handlerParamNames,
   missingImports,
 } from "./auth-snippet.js";
 
@@ -411,21 +412,17 @@ function generateStructuredEdit(
 
   // --- Missing auth → insert the guard as the first statement INSIDE the handler ---
   if (["VG002", "VG402", "VG420", "VG952"].includes(rule.id)) {
+    const params = handlerParamNames(code, line);
     const snippet = authSnippetFor(detectAuthFramework(code, filePath), {
       code,
-      requestName: handlerRequestName(code, line),
+      requestName: params.requestName,
+      responseName: params.responseName,
     });
     const loc = findHandlerBodyOpen(lines, line);
     if (!loc) return undefined;
-    const braceLine = lines[loc.braceIndex] ?? "";
-    const guard = snippet.lines.map(l => `${loc.bodyIndent}${l}`).join("\n");
-    return {
-      startLine: loc.braceIndex + 1,
-      endLine: loc.braceIndex + 1,
-      oldText: braceLine,
-      newText: `${braceLine}\n${guard}`,
-      imports: missingImports(code, snippet.imports),
-    };
+    const edit = buildHandlerAuthEdit(lines, loc, snippet.lines);
+    if (!edit) return undefined;
+    return { ...edit, imports: missingImports(code, snippet.imports) };
   }
 
   // --- Browser-mode AI SDK init flag → drop ---

@@ -5,7 +5,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from "fs";
 import { join, dirname } from "path";
-import { spawnSync } from "child_process";
+import { spawnSync, execFileSync } from "child_process";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { scanDirectory } from "../../src/tools/scan-directory.js";
@@ -18,6 +18,7 @@ import { doctor } from "../../src/tools/doctor.js";
 import { recordScan } from "../../src/lib/stats.js";
 import { securePrompt } from "../../src/tools/secure-prompt.js";
 import { formatAuditResult, runFullAudit } from "../../src/tools/full-audit.js";
+import { calculateScore } from "../../src/utils/scoring.js";
 import { builtinRules } from "../../src/data/rules/index.js";
 import { TOOL_ANNOTATIONS, TOOL_DESCRIPTIONS } from "../../src/server/tool-annotations.js";
 import { BUILTIN_TOOL_NAMES } from "../../src/server/builtin-tools.js";
@@ -275,6 +276,124 @@ describe("E2E audit regressions", () => {
     const prompt = securePrompt("Add a Next.js API route that deletes an account by id from the database");
     const text = JSON.stringify(prompt);
     assert(/ownership|ownerId|RLS/i.test(text), "secure_prompt should require an ownership check");
+  });
+
+  it("P0: gitignored untracked .env does not fail scan . on critical secrets", () => {
+    execFileSync("git", ["init"], { cwd: TEST_DIR, stdio: "pipe" });
+    writeFileSync(join(TEST_DIR, ".gitignore"), ".env\n", "utf-8");
+    writeFileSync(join(TEST_DIR, ".env"), `STRIPE_SECRET_KEY=${FAKE_STRIPE_KEY}\n`, "utf-8");
+    writeFileSync(join(TEST_DIR, "app.ts"), "const x = 1;\n", "utf-8");
+    const scan = JSON.parse(scanDirectory(TEST_DIR, true, [], "json"));
+    const envSecrets = (scan.findings as Array<{ id: string; severity: string; file: string }>)
+      .filter(f => String(f.id).startsWith("SECRET:") && String(f.file).endsWith(".env"));
+    assert(envSecrets.length > 0, "gitignored .env secrets should still be listed");
+    assert(envSecrets.every(f => f.severity === "low"), `gitignored .env secrets must be low, got ${envSecrets.map(f => f.severity).join(",")}`);
+    const cli = runCLI(["scan", ".", "--format", "json"]);
+    assert.equal(cli.exitCode, 0, `scan . must not fail CI for a gitignored .env, exit ${cli.exitCode}`);
+    const check = runCLI(["check", join(TEST_DIR, ".env"), "--format", "json"]);
+    const parsed = JSON.parse(check.stdout);
+    assert(parsed.summary.critical > 0 || parsed.summary.high > 0, "check .env still reports secret severity");
+  });
+
+  it("P0: .env.example with a real secret stays critical in scan .", () => {
+    execFileSync("git", ["init"], { cwd: TEST_DIR, stdio: "pipe" });
+    writeFileSync(join(TEST_DIR, ".gitignore"), ".env\n.env.*\n", "utf-8");
+    writeFileSync(join(TEST_DIR, ".env.example"), `STRIPE_SECRET_KEY=${FAKE_STRIPE_KEY}\n`, "utf-8");
+    const scan = JSON.parse(scanDirectory(TEST_DIR, true, [], "json"));
+    const exampleSecrets = (scan.findings as Array<{ id: string; severity: string; file: string }>)
+      .filter(f => String(f.id).startsWith("SECRET:") && String(f.file).endsWith(".env.example"));
+    assert(exampleSecrets.some(f => f.severity === "critical" || f.severity === "high"), ".env.example secrets must stay critical/high");
+  });
+
+  it("P0: tracked .env secrets stay critical in scan .", () => {
+    execFileSync("git", ["init"], { cwd: TEST_DIR, stdio: "pipe" });
+    writeFileSync(join(TEST_DIR, ".env"), `STRIPE_SECRET_KEY=${FAKE_STRIPE_KEY}\n`, "utf-8");
+    execFileSync("git", ["add", "-f", ".env"], { cwd: TEST_DIR, stdio: "pipe" });
+    const scan = JSON.parse(scanDirectory(TEST_DIR, true, [], "json"));
+    const envSecrets = (scan.findings as Array<{ id: string; severity: string; file: string }>)
+      .filter(f => String(f.id).startsWith("SECRET:") && String(f.file).endsWith(".env"));
+    assert(envSecrets.some(f => f.severity === "critical" || f.severity === "high"), "tracked .env secrets stay critical/high");
+  });
+
+  it("P0: one-line handler exactEdit stays inside the braces", () => {
+    const route = [
+      "export async function DELETE(req: Request) { await supabase.from('accounts').delete(); return Response.json({ ok: true }); }",
+      "",
+    ].join("\n");
+    const report = buildAgentReport(
+      analyzeFileSecurity(route, "typescript", undefined, "src/app/api/account/route.ts"),
+      route,
+      "typescript",
+      "src/app/api/account/route.ts",
+    );
+    const authFinding = report.findings.find(f => f.id === "VG420" || f.id === "VG952");
+    assert(authFinding, `expected auth finding, got ${report.findings.map(f => f.id).join(",")}`);
+    assert(authFinding!.exactEdit, "one-line handler should still get an in-body edit");
+    const edit = authFinding!.exactEdit!;
+    const patched = route.replace(edit.oldText, edit.newText);
+    const open = patched.indexOf("{");
+    const close = patched.lastIndexOf("}");
+    const guardAt = patched.search(/getUser|auth\(|getSession/);
+    assert(open >= 0 && close > open && guardAt > open && guardAt < close, `guard must sit inside the handler, got:\n${patched}`);
+    assert(!/}\s*\n\s*(?:const authHeader|const \{ data)/.test(patched), "guard must not be inserted after the closing brace");
+  });
+
+  it("P0: Express exactEdit uses the handler's request and response names", () => {
+    const code = [
+      "const express = require('express');",
+      "const app = express();",
+      "app.get('/accounts', (request, response) => {",
+      "  db.query('select 1');",
+      "  response.send('ok');",
+      "});",
+      "",
+    ].join("\n");
+    const report = buildAgentReport(
+      analyzeCode(code, "javascript", "express", "server/index.js"),
+      code,
+      "javascript",
+      "server/index.js",
+    );
+    const authFinding = report.findings.find(f => f.id === "VG002" || f.id === "VG402" || f.id === "VG420");
+    assert(authFinding?.exactEdit, `expected express auth edit, got ${report.findings.map(f => f.id).join(",")}`);
+    assert(authFinding!.exactEdit!.newText.includes("request.user"), authFinding!.exactEdit!.newText);
+    assert(authFinding!.exactEdit!.newText.includes("response.status(401)"), authFinding!.exactEdit!.newText);
+    assert(!authFinding!.exactEdit!.newText.includes("req.user"), "must not hardcode req when the handler uses request");
+  });
+
+  it("P1: full_audit keeps high code findings and does not double-deduct taint", async () => {
+    const lines = ["export async function GET(req: Request) {"];
+    for (let i = 0; i < 60; i++) lines.push(`  eval(req.body.x${i});`);
+    lines.push("  return Response.json({ ok: true });", "}", "");
+    writeFileSync(join(TEST_DIR, "route.ts"), lines.join("\n"), "utf-8");
+    writeFileSync(join(TEST_DIR, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }), "utf-8");
+    const audit = await runFullAudit(TEST_DIR, { skipDeps: true, skipSecrets: true });
+    const code = audit.sections.find(s => s.name === "code");
+    assert(code, "code section present");
+    const highs = (code!.sectionFindings ?? []).filter(f => f.severity === "critical" || f.severity === "high");
+    assert(highs.length > 0, "high/critical code findings must survive the display cap");
+    assert.equal(highs.length, code!.critical + code!.high, "every high/critical code finding stays listed");
+
+    const taintDir = join(TEST_DIR, "taint-only");
+    mkdirSync(taintDir, { recursive: true });
+    writeFileSync(join(taintDir, "package.json"), JSON.stringify({ name: "t", version: "1.0.0" }), "utf-8");
+    writeFileSync(join(taintDir, "proxy.ts"), [
+      "export async function GET(req: Request) {",
+      "  const url = new URL(req.url).searchParams.get('url');",
+      "  return fetch(url!);",
+      "}",
+      "",
+    ].join("\n"), "utf-8");
+    const taintAudit = await runFullAudit(taintDir, { skipDeps: true, skipSecrets: true, full: true });
+    const taint = taintAudit.sections.find(s => s.name === "taint");
+    assert(taint && taint.findings > 0, "taint section should report the SSRF flow");
+    const codeSection = taintAudit.sections.find(s => s.name === "code");
+    const baseline = calculateScore(codeSection?.critical ?? 0, codeSection?.high ?? 0, codeSection?.medium ?? 0, taintAudit.coverage.filesScanned || 1);
+    const nonCodeCritical = taintAudit.summary.critical - (codeSection?.critical ?? 0);
+    const nonCodeHigh = taintAudit.summary.high - (codeSection?.high ?? 0);
+    const nonCodeMedium = taintAudit.summary.medium - (codeSection?.medium ?? 0);
+    const expected = Math.max(0, baseline - (nonCodeCritical * 5 + nonCodeHigh * 3 + nonCodeMedium * 1));
+    assert.equal(taintAudit.score, expected, `taint/secret findings must be deducted once, got ${taintAudit.score} expected ${expected}`);
   });
 
   it("P2: duplicate secrets on the same line collapse to one finding", () => {

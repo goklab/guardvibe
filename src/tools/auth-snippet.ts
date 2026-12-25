@@ -61,6 +61,7 @@ export function detectAuthFramework(code: string, filePath?: string): AuthFramew
 export interface AuthSnippetOptions {
   code?: string;
   requestName?: string;
+  responseName?: string;
 }
 
 function usesSupabaseSsr(code: string): boolean {
@@ -118,14 +119,17 @@ export function authSnippetFor(framework: AuthFramework, opts: AuthSnippetOption
           'if (!session) return new Response("Unauthorized", { status: 401 });',
         ],
       };
-    case "express":
+    case "express": {
+      const reqName = opts.requestName && /^[A-Za-z_$][\w$]*$/.test(opts.requestName) ? opts.requestName : "req";
+      const resName = opts.responseName && /^[A-Za-z_$][\w$]*$/.test(opts.responseName) ? opts.responseName : "res";
       return {
         framework,
         imports: [],
         lines: [
-          'if (!req.user && !req.session?.user) return res.status(401).json({ error: "Unauthorized" });',
+          `if (!${reqName}.user && !${reqName}.session?.user) return ${resName}.status(401).json({ error: "Unauthorized" });`,
         ],
       };
+    }
     default:
       return {
         framework: "generic",
@@ -199,14 +203,57 @@ export function handlerBodyHasAuth(code: string, line: number): boolean {
   return false;
 }
 
-/** First parameter name of the handler enclosing `line`, or empty when the handler takes none. */
-export function handlerRequestName(code: string, line: number): string {
+/** Request/response parameter names of the handler enclosing `line`. */
+export function handlerParamNames(code: string, line: number): { requestName: string; responseName: string } {
   const lines = code.split("\n");
   const loc = findHandlerBodyOpen(lines, line);
-  if (!loc) return "";
+  if (!loc) return { requestName: "", responseName: "res" };
   const signature = lines.slice(loc.signatureIndex, loc.braceIndex + 1).join(" ");
-  const m = /\(\s*([A-Za-z_$][\w$]*)/.exec(signature);
-  return m?.[1] ?? "";
+  const pairs = [...signature.matchAll(/\(\s*([A-Za-z_$][\w$]*)\s*,\s*([A-Za-z_$][\w$]*)/g)];
+  const lastPair = pairs.at(-1);
+  if (lastPair) return { requestName: lastPair[1] ?? "", responseName: lastPair[2] ?? "res" };
+  const first = /\(\s*([A-Za-z_$][\w$]*)/.exec(signature);
+  return { requestName: first?.[1] ?? "", responseName: "res" };
+}
+
+/** First parameter name of the handler enclosing `line`, or empty when the handler takes none. */
+export function handlerRequestName(code: string, line: number): string {
+  return handlerParamNames(code, line).requestName;
+}
+
+/**
+ * Build an in-body auth edit. One-line handlers are expanded so the guard stays
+ * inside `{ ... }`. Returns null when the handler body cannot be edited safely.
+ */
+export function buildHandlerAuthEdit(
+  lines: string[],
+  loc: { braceIndex: number; bodyIndent: string },
+  guardLines: string[],
+): { startLine: number; endLine: number; oldText: string; newText: string } | null {
+  const braceLine = lines[loc.braceIndex] ?? "";
+  const open = braceLine.indexOf("{");
+  if (open < 0) return null;
+  const guard = guardLines.map((l) => `${loc.bodyIndent}${l}`).join("\n");
+  const afterOpen = braceLine.slice(open + 1);
+  const close = afterOpen.lastIndexOf("}");
+  if (close >= 0) {
+    const body = afterOpen.slice(0, close).trim();
+    if (body.includes("{") && !body.includes("}")) return null;
+    const indent = braceLine.match(/^(\s*)/)?.[1] ?? "";
+    const bodyLine = body ? `${loc.bodyIndent}${body}\n` : "";
+    return {
+      startLine: loc.braceIndex + 1,
+      endLine: loc.braceIndex + 1,
+      oldText: braceLine,
+      newText: `${braceLine.slice(0, open + 1)}\n${guard}\n${bodyLine}${indent}}`,
+    };
+  }
+  return {
+    startLine: loc.braceIndex + 1,
+    endLine: loc.braceIndex + 1,
+    oldText: braceLine,
+    newText: `${braceLine}\n${guard}`,
+  };
 }
 
 export function missingImports(code: string, imports: string[]): string[] {

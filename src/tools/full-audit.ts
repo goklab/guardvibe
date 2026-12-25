@@ -23,6 +23,7 @@ import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
 import { walkJsFiles } from "../utils/safe-walk.js";
 import { detectConfigDrift } from "../utils/config.js";
+import { calculateScore, scoreToGrade } from "../utils/scoring.js";
 
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
@@ -209,14 +210,13 @@ export async function runFullAudit(
 
   // --- Section 1: Code scan ---
   try {
-    const codeJson = scanDirectory(projectRoot, true, [], "json", rules.length > 0 ? rules : undefined, undefined, full);
+    // Always collect the full finding list so the 50-finding scan cap cannot
+    // hide high/critical code issues after TAINT/SECRET rows are filtered out.
+    const codeJson = scanDirectory(projectRoot, true, [], "json", rules.length > 0 ? rules : undefined, undefined, true);
     const parsed = safeJsonParse(codeJson);
     if (parsed) {
       filesScanned = parsed.metadata?.filesScanned ?? 0;
       filesSkipped = parsed.metadata?.filesSkipped ?? 0;
-      score = parsed.summary?.score ?? 100;
-      const codeGrade = parsed.summary?.grade ?? "A";
-      const codeScore = parsed.summary?.score ?? 100;
       // scanDirectory now includes taint + secret findings so `scan .` matches `check`.
       // Keep those in their dedicated audit sections to avoid double-counting.
       const codeFindingsRaw = (parsed.findings ?? []).filter((f: Record<string, unknown>) => {
@@ -229,7 +229,15 @@ export async function runFullAudit(
         high: codeFindingsRaw.filter((f: Record<string, unknown>) => f.severity === "high").length,
         medium: codeFindingsRaw.filter((f: Record<string, unknown>) => f.severity === "medium").length,
       };
-      const codeSectionFindings: SectionFinding[] = codeFindingsRaw.map((f: Record<string, unknown>) => ({
+      // Baseline score is code-only. Taint and secrets are deducted once in their sections.
+      const auditConfig = loadConfig(projectRoot);
+      score = calculateScore(counts.critical, counts.high, counts.medium, filesScanned || 1, {
+        densityModel: auditConfig.scoring?.densityModel,
+      });
+      const codeScore = score;
+      const codeGrade = scoreToGrade(score);
+      grade = codeGrade;
+      const allCodeSectionFindings: SectionFinding[] = codeFindingsRaw.map((f: Record<string, unknown>) => ({
         ruleId: (f.id ?? "unknown") as string,
         severity: f.severity as string,
         file: (f.file ?? "") as string,
@@ -237,7 +245,13 @@ export async function runFullAudit(
         name: f.name as string | undefined,
         fix: f.fix as string | undefined,
       }));
-      const codeTruncated = Boolean(parsed.summary?.truncated) && (parsed.summary?.total ?? 0) > (parsed.findings ?? []).length;
+      const displayCap = full ? allCodeSectionFindings.length : 50;
+      const criticalHigh = allCodeSectionFindings.filter((f) => f.severity === "critical" || f.severity === "high");
+      const rest = allCodeSectionFindings.filter((f) => f.severity !== "critical" && f.severity !== "high");
+      const codeSectionFindings = full
+        ? allCodeSectionFindings
+        : [...criticalHigh, ...rest.slice(0, Math.max(0, displayCap - criticalHigh.length))];
+      const codeTruncated = codeSectionFindings.length < allCodeSectionFindings.length;
       sections.push({
         name: "code",
         status: "ok",
@@ -247,17 +261,17 @@ export async function runFullAudit(
         ...(codeTruncated
           ? {
               truncated: true,
-              truncationHint: `Showing top ${codeSectionFindings.length} of ${counts.findings} findings (sorted by severity). Call check_code on individual files for the rest, or use the CLI: npx guardvibe scan --format json.`,
+              truncationHint: `Showing ${codeSectionFindings.length} of ${counts.findings} findings. All critical and high findings are included. Call check_code on individual files for the rest, or use the CLI: npx guardvibe scan --full --format json.`,
             }
           : {}),
       });
       for (const f of codeFindingsRaw) {
         allFindings.push({ ruleId: f.id ?? "unknown", severity: f.severity, file: f.file ?? "", line: f.line ?? 0 });
       }
-      if (parsed?.summary?.truncated) {
+      if (codeTruncated) {
         scanTruncated = true;
-        scanTotalFindings = parsed.summary.total ?? 0;
-        scanMaxFindings = parsed.summary.showing ?? 50;
+        scanTotalFindings = counts.findings;
+        scanMaxFindings = codeSectionFindings.length;
       }
     }
   } catch { sections.push({ name: "code", status: "error", findings: 0, critical: 0, high: 0, medium: 0, details: "Scan error" }); }

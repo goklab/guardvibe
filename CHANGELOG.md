@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Supabase exact edits authenticate the incoming request with a Bearer token (`getUser(token)`) or cookie-bound `@supabase/ssr` client. A bare `getUser()` on a `service_role` client no longer silences VG420.
 - `doctor` lists only skipped files that exist, and reports hardcoded JWT secrets in source files such as `src/lib/auth.ts`.
 - Phantom-import reports use the heading "Dependency & Package Import Report". Taint findings use the same severity in `audit` and `scan .`. `secure_prompt` states intent preservation without "HARD CONSTRAINT" wording.
+- `scan .` keeps gitignored, untracked `.env` secrets at low severity so a local env file does not fail CI. Tracked or unignored `.env` files, and `.env.example` files with real secrets, stay critical/high. `check .env` still reports the original severity.
+- Auth exact edits expand one-line handlers so the guard stays inside the body, and Express snippets use the handler's actual request/response parameter names.
+- `full_audit` keeps every high/critical code finding past the display cap and scores taint/secret findings once.
 
 ## [3.101.0] - 2026-12-25
 
