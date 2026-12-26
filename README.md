@@ -76,6 +76,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.103.1** — VG1080 document.write regex no longer backtracks quadratically on long whitespace; includes the VG1404 @waline/client UserList stored XSS rule
 - **v3.103.0** — @waline/client UserList stored XSS rule for releases up to 3.17.0
 - **v3.102.1** — directory taint scanning (`scan .` / `scan_directory`) catches SSRF and path traversal, `scan .` exits 1 on critical findings, safe MCP auth exact edits, shorter MCP tool descriptions, and `doctor` secret checks
 - **v3.101.0** — unzipper 0.12.4 and webpack-dev-middleware 7.4.5 residual vulnerable windows, OpenClaw December 2026 advisory cluster, chrome-devtools-axi local bridge DNS rebinding rules

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.103.1] - 2026-12-26
+
+### Fixed — VG1080 regex backtracking
+
+- **VG1080 — `document.write()` DOM XSS pattern.** The shared whitespace matcher after `(` overlapped the following argument scan, so a long run of spaces caused quadratic backtracking. The whitespace matcher now applies only to the quoted and template branches. Detection of `document.write` XSS patterns is unchanged.
+- Includes **VG1404** (`@waline/client` UserList stored XSS, CVE-2026-64671) from 3.103.0, which was not published to npm.
+
 ## [3.103.0] - 2026-12-26
 
 ### Added — 1 rule from daily intel: @waline/client (754 → 755 rules)

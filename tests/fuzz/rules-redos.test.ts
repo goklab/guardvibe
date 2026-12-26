@@ -82,3 +82,33 @@ describe("fuzz ReDoS guard — all builtin rule regexes", () => {
     },
   );
 });
+
+describe("VG1080 document.write scaling", () => {
+  it("VG1080 stays linear on a 40k whitespace document.write argument", () => {
+    const rule = builtinRules.find((r) => r.id === "VG1080");
+    assert.ok(rule && rule.pattern instanceof RegExp, "VG1080 rule is missing");
+    const pattern = rule.pattern as RegExp;
+    const flags = pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g";
+    const input = "document.write(" + " ".repeat(40000) + "x)";
+    const elapsed = worstMs(pattern.source, flags, [input]);
+    assert.ok(
+      elapsed < 50,
+      `VG1080 took ${elapsed.toFixed(1)}ms on a 40k whitespace argument`,
+    );
+
+    const positives = [
+      "document.write(location.hash)",
+      'document.write(  "<div>" + x)',
+      "document.write(  `hello ${x}`)",
+      "document.writeln('a' + b)",
+    ];
+    for (const sample of positives) {
+      const re = new RegExp(pattern.source, flags);
+      assert.ok(re.test(sample), `VG1080 should match ${sample}`);
+    }
+    for (const sample of ['document.write("static")', "document.write(safeVar)"]) {
+      const re = new RegExp(pattern.source, flags);
+      assert.ok(!re.test(sample), `VG1080 should not match ${sample}`);
+    }
+  });
+});
