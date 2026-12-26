@@ -13,7 +13,7 @@
 
 <p align="center">
   <b>Deterministic security MCP for vibe coding.</b><br>
-  754 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded. Network use is limited to public CVE/advisory and package-registry lookups, plus the optional deep scan, which sends code to an LLM provider only if you configure an API key.
+  755 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded. Network use is limited to public CVE/advisory and package-registry lookups, plus the optional deep scan, which sends code to an LLM provider only if you configure an API key.
 </p>
 
 <p align="center">
@@ -42,13 +42,13 @@ Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commi
 > **Deterministic security MCP for vibe coding.**
 > No matter how good your coding agent gets, it can't know the CVE published after its training cutoff, it can't deterministically guarantee the same check every run, it can't hold your whole repo in context, and it can't objectively review its own code. GuardVibe does all four — the deterministic, post-cutoff-current, whole-repo, author-independent verification layer for AI-written code.
 
-- **🗓️ Knows what your AI doesn't.** CVE rules refreshed **daily** from GHSA / OSV.dev / CISA KEV — GuardVibe flags vulnerable dependencies published *after* your model's training cutoff. (379 CVE rules, `npm run intel` daily triage.)
+- **🗓️ Knows what your AI doesn't.** CVE rules refreshed **daily** from GHSA / OSV.dev / CISA KEV — GuardVibe flags vulnerable dependencies published *after* your model's training cutoff. (380 CVE rules, `npm run intel` daily triage.)
 - **🎯 Deterministic, not probabilistic.** Same code = same result, every run (content-hashed). Your AI guesses; GuardVibe doesn't.
 - **🗺️ Sees the whole repo.** Cross-file taint + auth-coverage across every route — catches the unprotected endpoint your agent's narrow context missed.
 - **🔍 An independent second pair of eyes.** The thing that wrote the code can't review itself. GuardVibe is the outside checker on AI-written code — in the loop *while* your AI codes (real-time edit hook), not after.
 - **⬅️ NEW: Starts before the first line of code.** Most scanners, including your agent reviewing itself, run *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. This helps reduce common security issues before code is written. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
 
-**The security MCP built for vibe coding.** 754 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
+**The security MCP built for vibe coding.** 755 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
 
 Works with **Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf**, and any MCP-compatible coding agent.
 
@@ -60,11 +60,11 @@ Works with **Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf
 
 Most security tools are built for enterprise security teams. GuardVibe is built for **you** — the developer using AI to build and ship web apps fast.
 
-- **754 security rules, 39 tools** purpose-built for the stacks AI agents generate
+- **755 security rules, 39 tools** purpose-built for the stacks AI agents generate
 - **Zero setup friction** — `npx guardvibe` and you're scanning
 - **No account required** — runs locally, no API keys, no cloud; your code is not uploaded
 - **Understands your stack** — not generic SAST, but rules that know Next.js, Supabase, Stripe, Clerk, and the tools you actually use
-- **CVE version intelligence** — detects 379 known vulnerable package versions in package.json, refreshed every day from GHSA / OSV.dev / CISA KEV
+- **CVE version intelligence** — detects 380 known vulnerable package versions in package.json, refreshed every day from GHSA / OSV.dev / CISA KEV
 - **AI agent & MCP security** — detects MCP server vulnerabilities, tool-description prompt injection (OWASP MCP Top 10), model-controlled sandbox-disable flags, excessive AI permissions, indirect prompt injection
 - **Auto-fix suggestions** — `fix_code` tool returns concrete patches and structured edits the AI agent can apply mechanically. Coverage: hardcoded credentials → env-var migration; public-prefix LLM keys (`NEXT_PUBLIC_/VITE_/EXPO_PUBLIC_/REACT_APP_`) → prefix removal; CORS wildcards → env allowlist; `dangerouslyAllowBrowser` flags → drop; sandbox bypass flags (`unsafe`/`noSandbox`/`allowEval`) → drop; agent loops → add `maxSteps`; raw-HTML React props → `<ReactMarkdown>`; missing auth checks → insert auth guard; SQL injection → parameterized queries; missing rate limiters / CSRF / security headers → snippet templates.
 - **Pre-commit hook** — block insecure code before it reaches your repo
@@ -76,10 +76,9 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.103.0** — @waline/client UserList stored XSS rule for releases up to 3.17.0
 - **v3.102.1** — directory taint scanning (`scan .` / `scan_directory`) catches SSRF and path traversal, `scan .` exits 1 on critical findings, safe MCP auth exact edits, shorter MCP tool descriptions, and `doctor` secret checks
 - **v3.101.0** — unzipper 0.12.4 and webpack-dev-middleware 7.4.5 residual vulnerable windows, OpenClaw December 2026 advisory cluster, chrome-devtools-axi local bridge DNS rebinding rules
-- **v3.100.0** — Supabase new secret key (`sb_secret_…`, `SUPABASE_SECRET_KEY`) detection in client code, admin-client imports and committed `.env` files; `getClaims()` advice; one-time CLI star prompt
-- **v3.99** — pnpm v12 global virtual store path traversal, domutils CPU/memory exhaustion DoS, axios fetch-adapter signal cleanup DoS, es-toolkit template option code injection, snowflake-sdk workload identity token exposure rules
 
 New CVE rules ship almost every day. Full history: [CHANGELOG.md](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) · [Releases](https://github.com/goklab/guardvibe/releases)
 
@@ -95,10 +94,10 @@ GuardVibe is purpose-built for the AI coding workflow. Traditional tools are exc
 | AI/LLM security (prompt injection, MCP, tool abuse) | 68 rules | Varies by tool |
 | AI host security (CVE-2025-59536, CVE-2026-21852) | `guardvibe doctor` | Varies by tool |
 | Auto-fix suggestions for AI agents | `fix_code` tool | Varies by tool |
-| CVE version detection | 379 packages, refreshed daily | Common in dependency scanners |
+| CVE version detection | 380 packages, refreshed daily | Common in dependency scanners |
 | Compliance mapping (SOC2, PCI-DSS, HIPAA) | Built-in (mapping only, not a certification) | Varies by tool |
 | SARIF CI/CD export | Yes | Common |
-| Rule count | 754 (focused, 68 AI-native) | Varies by tool |
+| Rule count | 755 (focused, 68 AI-native) | Varies by tool |
 
 Capabilities of other tools change over time; check each tool's current documentation.
 
@@ -106,7 +105,7 @@ Capabilities of other tools change over time; check each tool's current document
 
 **When to use traditional tools:** You need deep AST analysis, enterprise dashboards, org-wide policy enforcement, or coverage across hundreds of languages.
 
-## Security Rules (754 rules across 25 modules)
+## Security Rules (755 rules across 25 modules)
 
 The full breakdown by category. What each area covers in depth: **[Rules & coverage →](https://github.com/goklab/guardvibe/blob/main/docs/rules.md)**
 
@@ -127,7 +126,7 @@ The full breakdown by category. What each area covers in depth: **[Rules & cover
 | AI / LLM Security | 33 | Prompt injection, MCP SSRF, excessive agency, indirect injection |
 | **AI Host Security** | **14** | **CVE-2025-59536 hook injection, CVE-2026-21852 base URL hijack, MCP config audit** |
 | **AI Tool Runtime** | **14** | **MCP tool output sanitization, obfuscated descriptions, safety bypass** |
-| CVE Version Intelligence | 379 | Known vulnerable versions in package.json — incl. Vite dev-server cmd injection (CVE-2024-52011), React Router 7 cluster (CVE-2026-33245/42211/42342), DOMPurify XSS (CVE-2026-47423), Better Auth bypass (CVE-2026-45340), Axios supply-chain backdoor |
+| CVE Version Intelligence | 380 | Known vulnerable versions in package.json — incl. Vite dev-server cmd injection (CVE-2024-52011), React Router 7 cluster (CVE-2026-33245/42211/42342), DOMPurify XSS (CVE-2026-47423), Better Auth bypass (CVE-2026-45340), Axios supply-chain backdoor |
 | Shell / Bash | 5 | Pipe to bash, chmod 777, rm -rf, sudo password |
 | SQL | 4 | DROP/DELETE without WHERE, stacked queries, GRANT ALL |
 | Supply Chain | 19 | Malicious install scripts, lockfile integrity, dependency confusion, typosquat detection |
@@ -138,7 +137,7 @@ The full breakdown by category. What each area covers in depth: **[Rules & cover
 | Advanced Security | 31 | ReDoS, CRLF injection, race conditions, XXE, brute force, audit logging |
 | Other Services | 5 | AWS, GCP, MongoDB, Convex, Sentry, Twilio |
 
-### CVE Version Intelligence (379 CVEs, refreshed daily)
+### CVE Version Intelligence (380 CVEs, refreshed daily)
 
 Known vulnerable package versions, refreshed **daily** from GHSA / OSV.dev / CISA KEV — the full list by ecosystem is in **[Rules & coverage →](https://github.com/goklab/guardvibe/blob/main/docs/rules.md#cve-version-intelligence-379-cves-refreshed-daily)**.
 
@@ -152,7 +151,7 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 |-------|---------------|
 | [Platform setup](https://github.com/goklab/guardvibe/blob/main/docs/platforms.md) | Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commit hook, CI/CD (GitHub Actions) |
 | [MCP tools & CLI](https://github.com/goklab/guardvibe/blob/main/docs/tools.md) | All 39 MCP tools, slopsquat / hallucinated-package detection, CLI commands & options, prompt-level security (shift left) with `secure_prompt` |
-| [Rules & coverage](https://github.com/goklab/guardvibe/blob/main/docs/rules.md) | What GuardVibe scans, 754 rules across 25 modules, how it works, performance, GuardVibe scans itself |
+| [Rules & coverage](https://github.com/goklab/guardvibe/blob/main/docs/rules.md) | What GuardVibe scans, 755 rules across 25 modules, how it works, performance, GuardVibe scans itself |
 | [Plugin system](https://github.com/goklab/guardvibe/blob/main/docs/plugins.md) | Writing a plugin, plugin rule schema, loading plugins |
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |

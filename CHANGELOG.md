@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.103.0] - 2026-12-26
+
+### Added — 1 rule from daily intel: @waline/client (754 → 755 rules)
+
+- **VG1404 — `@waline/client` UserList stored XSS via unescaped commenter fields (CVE-2026-64671 / GHSA-7w94-hxwm-gg99, high, CVSS 3.1 7.2).** The advisory lists `<= 3.16.3` with no patched version; the upstream fix (walinejs/waline #4171, merged 2026-12-20) is missing from `3.17.0` too and first ships in `3.18.0`. Every release up to `3.17.0` flagged: exact pins, `~` on `0.x`–`3.17.x`, and `^` on `0.x`–`2.x`; `^3.x` can resolve to `3.18.0` and is not flagged. 15 tests.
+
+CVE version-pin rule count 379 → 380.
+
 ## [3.102.1] - 2026-12-25
 
 ### Fixed — end-to-end scan, MCP, and CLI quality

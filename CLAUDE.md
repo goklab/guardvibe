@@ -2,7 +2,7 @@
 
 ## GuardVibe Security Scanner
 
-754 rules, 39 tools. Deterministic: same code = same hash = same results.
+755 rules, 39 tools. Deterministic: same code = same hash = same results.
 
 ### When user asks for security scan/fix:
 
