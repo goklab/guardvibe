@@ -13,6 +13,11 @@ updates:
           - patch
     labels:
       - dependencies
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "fast-check"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps:"
 
