@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.104.0] - 2026-12-28
+
+### Added — 3 GHSA exact-version malware IOC rules (755 → 758 rules)
+
+- **VG1405 — `@system-inc/cohere-darwin-arm64` 0.2.989 (`GHSA-3vrg-7qqp-h2cj`).** Matches only the exact package name and exact compromised version in `package.json`, `package-lock.json`, `pnpm-lock.yaml`, and `yarn.lock`. Clean versions and range specifiers are not flagged.
+- **VG1406 — `@exla/rudder` 5.1.49 and 5.1.57 (`GHSA-f8wm-jh3r-5jcj`).** Same exact package + exact version matching across manifests and lockfiles.
+- **VG1407 — `@dprint/darwin-x64` 0.67.1 (`GHSA-fxr8-mv7q-6p94`).** Same exact package + exact version matching across manifests and lockfiles.
+- Directory scans now include `yarn.lock` as a lockfile so these IOC rules can match it.
+
+### Fixed — ReDoS and scanner hardening
+
+- Removed 81 `regexp/no-super-linear-backtracking` findings across 47 builtin rules (CWE-1333) and re-enabled `regexp/no-super-linear-backtracking` as an error for rule definition files.
+- Replaced regex-based glob matching in `.guardvibeignore` and policy exceptions with linear-time matchers.
+- Hardened path containment for multi-level missing paths under symlinks, bounded directory walks by depth and file count, validated OSV vulnerability IDs before fetching details, and passed `--end-of-options` to remaining git invocations.
+
 ## [3.103.1] - 2026-12-26
 
 ### Fixed — VG1080 regex backtracking
