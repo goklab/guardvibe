@@ -67,62 +67,86 @@ export function isIgnored(entries: IgnoreEntry[], ruleId: string, filePath?: str
 }
 
 /**
- * Linear-time substring glob matcher (O(N*M), zero RegExp / zero ReDoS):
+ * Single-pass linear-time substring glob matcher (O(N*M), zero RegExp / zero ReDoS):
  * '*' matches non-slash chars, '**' matches any chars including slashes,
- * '?' matches a single non-slash char. Matches anywhere inside the normalized path
- * (preserving prior unanchored semantics).
+ * '**' followed by '/' also matches zero directories, '?' matches a single non-slash char.
+ * Matches anywhere inside the normalized path (preserving prior unanchored semantics).
+ *
+ * NFA simulation over pattern positions. Because a match may begin at any path
+ * position, the start state is re-seeded (cur[0] = 1) before every character,
+ * followed by an epsilon closure over '*', '**' and '**' followed by '/'. Two reusable
+ * Uint8Array(m + 1) buffers are swapped each step, so no per-character or
+ * per-start allocation happens and the whole path is scanned exactly once.
  */
-function matchGlobAt(pattern: string, path: string, startPos: number): boolean {
-  const m = pattern.length;
-  const n = path.length;
-  // DP over pattern index: reachable[j] = pattern[0..j) matches path[startPos..i)
-  let dp = new Uint8Array(m + 1);
-  dp[0] = 1;
-  // Advance epsilon transitions (* / ** / **/)
-  const closeEpsilon = (arr: Uint8Array): void => {
-    for (let j = 0; j < m; j++) {
-      if (!arr[j]) continue;
-      if (pattern[j] === "*" && pattern[j + 1] === "*") {
-        const next = pattern[j + 2] === "/" ? j + 3 : j + 2;
-        arr[next] = 1;
-      } else if (pattern[j] === "*") {
-        arr[j + 1] = 1;
-      }
-    }
-  };
-  closeEpsilon(dp);
-  if (dp[m]) return true;
-
-  for (let i = startPos; i < n; i++) {
-    const ch = path[i];
-    const next = new Uint8Array(m + 1);
-    for (let j = 0; j < m; j++) {
-      if (!dp[j]) continue;
-      if (pattern[j] === "*" && pattern[j + 1] === "*") {
-        // '**' consumes any character (including '/') and stays at j
-        next[j] = 1;
-      } else if (pattern[j] === "*") {
-        if (ch !== "/") next[j] = 1;
-      } else if (pattern[j] === "?") {
-        if (ch !== "/") next[j + 1] = 1;
-      } else if (pattern[j] === ch) {
-        next[j + 1] = 1;
-      }
-    }
-    closeEpsilon(next);
-    if (next[m]) return true;
-    dp = next;
-  }
-  return false;
-}
-
 function matchGlob(pattern: string, path: string): boolean {
   if (pattern.length === 0) return true;
   if (pattern.length > 512) return false;
-  const normalizedPath = path.replace(/\\/g, "/");
-  const normalizedPattern = pattern.replace(/\\/g, "/");
-  for (let start = 0; start <= normalizedPath.length; start++) {
-    if (matchGlobAt(normalizedPattern, normalizedPath, start)) return true;
+  const text = path.indexOf("\\") === -1 ? path : path.replace(/\\/g, "/");
+  const glob = pattern.indexOf("\\") === -1 ? pattern : pattern.replace(/\\/g, "/");
+  const m = glob.length;
+  const n = text.length;
+
+  // Pre-classify every pattern position once, so the per-character loop does
+  // no repeated string comparisons: 0 = literal, 1 = '*', 2 = '**', 3 = '?'.
+  // eps[j] is the epsilon target of a star at j (itself when j is not a star).
+  const kind = new Uint8Array(m);
+  const code = new Int32Array(m);
+  const eps = new Int32Array(m);
+  for (let j = 0; j < m; j++) {
+    const c = glob.charCodeAt(j);
+    code[j] = c;
+    eps[j] = j;
+    if (c === 42 /* '*' */) {
+      if (glob.charCodeAt(j + 1) === 42) {
+        kind[j] = 2;
+        eps[j] = glob.charCodeAt(j + 2) === 47 /* '/' */ ? j + 3 : j + 2;
+      } else {
+        kind[j] = 1;
+        eps[j] = j + 1;
+      }
+    } else if (c === 63 /* '?' */) {
+      kind[j] = 3;
+    }
+  }
+
+  let cur = new Uint8Array(m + 1);
+  let next = new Uint8Array(m + 1);
+
+  // Epsilon transitions: '*', '**' and '**' followed by '/' may match the empty
+  // string. They only move forward in the pattern, so one ascending pass closes them.
+  const closeEpsilon = (arr: Uint8Array): void => {
+    for (let j = 0; j < m; j++) {
+      if (arr[j] && kind[j] !== 0 && kind[j] !== 3) arr[eps[j]] = 1;
+    }
+  };
+
+  for (let i = 0; i <= n; i++) {
+    // A match may start at position i (i === n covers the empty suffix).
+    cur[0] = 1;
+    closeEpsilon(cur);
+    if (cur[m]) return true;
+    if (i === n) break;
+
+    const ch = text.charCodeAt(i);
+    const nonSlash = ch !== 47;
+    next.fill(0);
+    for (let j = 0; j < m; j++) {
+      if (!cur[j]) continue;
+      const k = kind[j];
+      if (k === 2) {
+        // '**' consumes any character (including '/') and stays at j
+        next[j] = 1;
+      } else if (k === 1) {
+        if (nonSlash) next[j] = 1;
+      } else if (k === 3) {
+        if (nonSlash) next[j + 1] = 1;
+      } else if (code[j] === ch) {
+        next[j + 1] = 1;
+      }
+    }
+    const swap = cur;
+    cur = next;
+    next = swap;
   }
   return false;
 }

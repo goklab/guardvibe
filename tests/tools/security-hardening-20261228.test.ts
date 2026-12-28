@@ -40,6 +40,59 @@ describe("Security hardening regressions (2026-12-28)", () => {
     assert.equal(isIgnored(entries, "VG002", "src/nested/app.js"), false);
   });
 
+  it("ignore.ts matchGlob matches a pattern that starts in the middle of the path", () => {
+    const entries = [
+      { ruleId: "VG001", filePattern: "admin/*.ts" },
+      { ruleId: "VG002", filePattern: "**/secret?.env" },
+      { ruleId: "VG003", filePattern: "b?d" },
+    ];
+    assert.equal(isIgnored(entries, "VG001", "packages/app/admin/panel.ts"), true);
+    assert.equal(isIgnored(entries, "VG001", "packages/app/admin/nested/panel.ts"), false);
+    assert.equal(isIgnored(entries, "VG002", "srv/config/deep/secret1.env"), true);
+    assert.equal(isIgnored(entries, "VG002", "srv/config/deep/secret12.env"), false);
+    assert.equal(isIgnored(entries, "VG003", "xxabcdeyy"), true);
+    assert.equal(isIgnored(entries, "VG003", "xxab/deyy"), false);
+  });
+
+  it("ignore.ts matchGlob lets '**' followed by '/' match zero directories", () => {
+    const entries = [
+      { ruleId: "VG001", filePattern: "**/api/route.ts" },
+      { ruleId: "VG002", filePattern: "src/**/index.ts" },
+      { ruleId: "VG003", filePattern: "**/" },
+    ];
+    assert.equal(isIgnored(entries, "VG001", "api/route.ts"), true);
+    assert.equal(isIgnored(entries, "VG001", "src/app/api/route.ts"), true);
+    assert.equal(isIgnored(entries, "VG001", "src/app/apix/route.ts"), false);
+    assert.equal(isIgnored(entries, "VG002", "src/index.ts"), true);
+    assert.equal(isIgnored(entries, "VG002", "src/a/b/index.ts"), true);
+    assert.equal(isIgnored(entries, "VG002", "lib/index.ts"), false);
+    // '**/' on its own matches any path, including one with no directory at all.
+    assert.equal(isIgnored(entries, "VG003", "file.ts"), true);
+    assert.equal(isIgnored(entries, "VG003", "a/b/file.ts"), true);
+  });
+
+  it("ignore.ts matchGlob stays fast on a 2000-character path with multi-star patterns", () => {
+    const evilEntries = [
+      { ruleId: "VG001", filePattern: "**a**a**a**a**a**a**a**a**a**a**a**a**b" },
+      { ruleId: "VG002", filePattern: "*a*a*a*a*a*a*a*a*a*a*a*a*b" },
+    ];
+    const longPath = "src/" + "a/".repeat(995) + "aaaa/file.ts";
+    assert.ok(longPath.length >= 2000, `path length ${longPath.length}`);
+    const run = (): number =>
+      measureMs(() => {
+        assert.equal(isIgnored(evilEntries, "VG001", longPath), false);
+        assert.equal(isIgnored(evilEntries, "VG002", longPath), false);
+        assert.equal(isIgnored([{ ruleId: "VG004", filePattern: "**/aaaa/*.ts" }], "VG004", longPath), true);
+      });
+    // Warm up so JIT compilation is not counted, then take the fastest of a few
+    // runs so unrelated parallel load on the runner does not fail a linear matcher.
+    run();
+    let best = Infinity;
+    for (let k = 0; k < 5; k++) best = Math.min(best, run());
+    assert.ok(best < 10, `matchGlob took ${best.toFixed(2)}ms on a ${longPath.length}-char path`);
+
+  });
+
   it("safe-path.ts rejects multi-level non-existent paths under an escaping symlink", () => {
     const root = mkdtempSync(join(tmpdir(), "gv-safe-root-"));
     const outside = mkdtempSync(join(tmpdir(), "gv-safe-out-"));
