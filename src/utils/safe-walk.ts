@@ -37,8 +37,9 @@ export function walkJsFiles(
   }
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return files;
 
-  const walk = (dir: string): void => {
-    if (files.length >= maxFiles) return;
+  const MAX_DEPTH = 64;
+  const walk = (dir: string, depth: number): void => {
+    if (depth > MAX_DEPTH || files.length >= maxFiles) return;
     let entries: string[];
     try {
       entries = readdirSync(dir);
@@ -61,7 +62,7 @@ export function walkJsFiles(
       if (stat.isSymbolicLink()) continue;
       if (stat.isDirectory()) {
         if (!isPathInside(full, resolvedRoot)) continue;
-        walk(full);
+        walk(full, depth + 1);
         continue;
       }
       if (!stat.isFile()) continue;
@@ -81,6 +82,6 @@ export function walkJsFiles(
     }
   };
 
-  walk(resolvedRoot);
+  walk(resolvedRoot, 0);
   return files;
 }

@@ -12,7 +12,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     description:
       "User input is interpolated into HTTP response headers. Attackers can inject CRLF characters to add arbitrary headers (Set-Cookie, Location) or split the response.",
     pattern:
-      /(?:res(?:ponse)?\.(?:setHeader|set|append)|headers\.(?:set|append)|setHeader|appendHeader)\s*\(\s*["'][^"']+["']\s*,\s*(?:`[^`]*\$\{|[^"']*\+\s*(?:req\.|request\.|params\.|query\.|searchParams|input|body|user))/gi,
+      /(?:res(?:ponse)?\.(?:setHeader|set|append)|headers\.(?:set|append)|setHeader|appendHeader)\s*\(\s*["'][^"']+["']\s*,(?:\s*`[^`]*\$\{|[^"']*\+\s*(?:req\.|request\.|params\.|query\.|searchParams|input|body|user))/gi,
     languages: ["javascript", "typescript"],
     fix: "Never interpolate user input into response headers. Sanitize by removing \\r and \\n characters.",
     fixCode:
@@ -67,7 +67,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     // that lived OUTSIDE the if-block (within 500-char window after the brace), making
     // every `findUnique → if(!x) 404 → update` admin route a false hit.
     pattern:
-      /(?:findUnique|findFirst|findOne|findById)\s*\([\s\S]{0,200}?\)\s*;?\s*\n[\s\S]{0,300}?if\s*\([\s\S]{0,200}?\)\s*\{(?!\s*(?:return\b|throw\b|res\.\w+\(|response\.\w+\(|next\.\w+\(|NextResponse\.))[\s\S]{0,500}?(?:\.update\s*\(|\.delete\s*\(|\.decrement|\.increment)(?:(?!\$transaction|\.transaction|BEGIN|SERIALIZABLE|FOR UPDATE|NOWAIT)[\s\S]){0,300}?\}/g,
+      /(?:findUnique|findFirst|findOne|findById)\s*\([\s\S]{0,200}?\)(?:\s*;)?[ \t]*\n[\s\S]{0,300}?if\s*\([\s\S]{0,200}?\)\s*\{(?!\s*(?:return\b|throw\b|res\.\w+\(|response\.\w+\(|next\.\w+\(|NextResponse\.))[\s\S]{0,500}?(?:\.update\s*\(|\.delete\s*\(|\.decrement|\.increment)(?:(?!\$transaction|\.transaction|BEGIN|SERIALIZABLE|FOR UPDATE|NOWAIT)[\s\S]){0,300}?\}/g,
     languages: ["javascript", "typescript"],
     fix: "Wrap check-then-act sequences in a database transaction, or use atomic operations (e.g., UPDATE WHERE balance >= amount).",
     fixCode:
@@ -216,7 +216,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     description:
       "External script loaded from CDN without integrity attribute. If the CDN is compromised, malicious code executes in your users' browsers.",
     pattern:
-      /<script\s+[^>]*src\s*=\s*["']https?:\/\/(?:(?!integrity)[\s\S])*?>/gi,
+      /<script\s+(?:[^\s>][^>]*)?src\s*=\s*["']https?:\/\/(?:(?!integrity)[\s\S])*?>/gi,
     languages: ["html", "javascript", "typescript"],
     fix: "Add integrity and crossorigin attributes to external script tags.",
     fixCode:
@@ -335,7 +335,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     description:
       "Endpoint authenticates a user/org but queries the database without filtering by tenant ID. Returns data from ALL tenants instead of only the authenticated tenant's data.",
     pattern:
-      /(?:orgId|tenantId|organizationId|org_id|tenant_id)\s*[\s\S]{0,200}?(?:findMany|findAll|getAll|fetchAll)\s*\(\s*(?:\{(?:(?!orgId|tenantId|organizationId|org_id|tenant_id)[\s\S]){5,}?\}|\s*\))/gi,
+      /(?:orgId|tenantId|organizationId|org_id|tenant_id)[\s\S]{0,200}?(?:findMany|findAll|getAll|fetchAll)\s*\(\s*(?:\{(?:(?!orgId|tenantId|organizationId|org_id|tenant_id)[\s\S]){5,}?\}|\))/gi,
     languages: ["javascript", "typescript"],
     fix: "Always include the tenant/org ID in the WHERE clause of every query.",
     fixCode:
@@ -382,7 +382,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     owasp: "A03:2025 Injection",
     description:
       "User-controlled input is used as an object property key via bracket notation (obj[userInput]). Attackers can access __proto__, constructor, or prototype to pollute object prototypes and bypass security checks.",
-    pattern: /(?:(?:req|request|body|query|params)\.\w+|(?:const|let|var)\s+(?:\{[^}]*\}|\w+)\s*=\s*(?:await\s+)?(?:req|request)[\s\S]{0,50}?)[\s\S]{0,100}?\w+\s*\[\s*(?:key|field|prop|name|column|attr|param)\s*\]/gi,
+    pattern: /(?:(?:req|request|body|query|params)\.\w+\b|(?:const|let|var)\s+(?:\{[^}]*\}|\w+)\s*=\s*(?:await\s+)?(?:req|request)\b[\s\S]{0,50}?)[\s\S]{0,100}?\b\w+\s*\[\s*(?:key|field|prop|name|column|attr|param)\s*\]/gi,
     languages: ["javascript", "typescript"],
     fix: "Validate property names against an allowlist, or use Map instead of plain objects.",
     fixCode:
@@ -398,7 +398,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     owasp: "A04:2025 Insecure Design",
     description:
       "Regular expression contains nested quantifiers ((a+)+), overlapping alternation with quantifiers (([a-z]+)*), or other patterns that cause catastrophic backtracking. Attackers can send crafted input to freeze the event loop.",
-    pattern: /\/(?:[^/\\\n]|\\.)*(?:\([^)\n]*[+*][^)\n]*\)[+*]|\(\?:[^)\n]*[+*][^)\n]*\)[+*])(?:[^/\\\n]|\\.)*\//g,
+    pattern: /\/(?:[^/\\\n(]|\\.)*\((?:\?:)?[^)\n+*]*[+*][^)\n]*\)[+*](?:[^/\\\n]|\\.)*\//g,
     languages: ["javascript", "typescript"],
     fix: "Rewrite the regex to avoid nested quantifiers. Use atomic groups or possessive quantifiers if available, or use the 'safe-regex' library to validate patterns.",
     fixCode:
@@ -478,7 +478,7 @@ export const advancedSecurityRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "Role normalization or validation defaults to a permissive role (member, user, editor) for unknown values. If an unrecognized role string is passed, the user gets member-level access instead of being denied.",
-    pattern: /(?:default\s*:\s*(?:return\s+)?["'](?:member|user|editor|writer)["']|:\s*["'](?:member|user|editor|writer)["']\s*;?\s*\}(?:\s*$|\s*\/\/))/gm,
+    pattern: /(?:default\s*:\s*(?:return\s+)?["'](?:member|user|editor|writer)["']|:\s*["'](?:member|user|editor|writer)["'](?:\s*;)?\s*\}\s*(?:$|\/\/))/gm,
     languages: ["javascript", "typescript"],
     fix: "Default unknown roles to the most restrictive level (guest, none, or throw an error).",
     fixCode:

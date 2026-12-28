@@ -7,7 +7,7 @@
  * sandbox.
  */
 
-import { existsSync, lstatSync, realpathSync } from "fs";
+import { lstatSync, realpathSync } from "fs";
 import { homedir } from "os";
 import { dirname, isAbsolute, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
@@ -57,15 +57,25 @@ export function isPathInside(child: string, parent: string): boolean {
 }
 
 function realpathOrResolve(target: string): string {
+  const abs = resolve(target);
   try {
-    return realpathSync(target);
+    return realpathSync(abs);
   } catch {
-    const parent = dirname(target);
-    if (parent === target) return resolve(target);
-    try {
-      return resolve(realpathSync(parent), target.slice(parent.length + 1));
-    } catch {
-      return resolve(target);
+    // Walk up ancestors until an existing path is found so multi-level
+    // non-existent paths under a symlink cannot bypass root containment.
+    const pending: string[] = [];
+    let cur = abs;
+    while (true) {
+      const parent = dirname(cur);
+      if (parent === cur) return abs;
+      const base = cur.slice(parent.length).replace(/^[/\\]+/, "");
+      if (base) pending.unshift(base);
+      cur = parent;
+      try {
+        return resolve(realpathSync(cur), ...pending);
+      } catch {
+        // Keep walking up until an existing ancestor is reached.
+      }
     }
   }
 }
@@ -89,7 +99,7 @@ export function resolveSafePath(inputPath: string, roots: string[] = allowedRoot
   }
 
   const resolved = resolve(inputPath);
-  const real = existsSync(resolved) ? realpathOrResolve(resolved) : realpathOrResolve(resolved);
+  const real = realpathOrResolve(resolved);
   const effectiveRoots = roots.length > 0 ? roots : [resolve(process.cwd())];
 
   const allowed = effectiveRoots.some((root) => {

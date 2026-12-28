@@ -125,7 +125,7 @@ export const databaseRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "PostgreSQL view is created without security_invoker = true. By default, views execute with the permissions of the view creator (SECURITY DEFINER), bypassing Row Level Security policies. In Supabase and any RLS-dependent system, this silently exposes all rows to any user who can query the view.",
-    pattern: /CREATE\s+(?:OR\s+REPLACE\s+)?VIEW\s+(?:(?!security_invoker\s*=\s*true)[\s\S]){5,}?(?:AS\s+SELECT)/gi,
+    pattern: /CREATE\s+(?:OR\s+REPLACE\s+)?VIEW\s+\S(?:(?!security_invoker\s*=\s*true)[\s\S]){4,}?(?:AS\s+SELECT)/gi,
     languages: ["sql"],
     fix: "Add WITH (security_invoker = true) to all views that should respect RLS policies.",
     fixCode:
@@ -168,7 +168,7 @@ export const databaseRules: SecurityRule[] = [
     description:
       "Drizzle ORM's sql.identifier() and .as() accept raw strings for table/column names and aliases. Unlike sql`` tagged templates (which parameterize values), these functions interpolate directly into the SQL string. If user input reaches sql.identifier() or .as(), attackers can inject arbitrary SQL fragments — including UNION SELECT, subqueries, or DDL statements — bypassing ORM-level protections entirely.",
     pattern:
-      /(?:sql\.identifier|\.as)\s*\(\s*(?!["'`])[^)]*(?:req\.|params\.|query\.|body\.|input|args|user|ctx\.|formData|searchParams)/gi,
+      /(?:sql\.identifier|\.as)\s*\(\s*[^\s"'`)][^)]*(?:req\.|params\.|query\.|body\.|input|args|user|ctx\.|formData|searchParams)/gi,
     languages: ["javascript", "typescript"],
     fix: "Never pass user input to sql.identifier() or .as(). Use a strict allowlist of valid table/column names and validate against it.",
     fixCode:

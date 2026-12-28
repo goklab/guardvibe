@@ -317,7 +317,7 @@ export const modernStackRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "GraphQL resolver accesses the database without checking user authentication or authorization from the context.",
-    pattern: /(?:Query|Mutation)\s*[:=]\s*\{[\s\S]{0,300}?(?:async\s+)?(?:\w+)\s*[:=]\s*(?:async\s+)?(?:\([^)]*\)|[^=]*=>)\s*[\s\S]{0,200}?(?:prisma|db|supabase|sql)\.\w+(?:(?!context\.user|ctx\.user|context\.userId|ctx\.userId|requireAuth|isAuthenticated)[\s\S]){0,300}?\}/g,
+    pattern: /(?:Query|Mutation)\s*[:=]\s*\{[\s\S]{0,300}?(?:async\s+)?(?:\w+)\s*[:=]\s*(?:async\s+)?(?:\([^)]*\)|\w+\s*=>)[\s\S]{0,200}?(?:prisma|db|supabase|sql)\.\w+(?:(?!context\.user|ctx\.user|context\.userId|ctx\.userId|requireAuth|isAuthenticated)[\s\S]){0,300}?\}/g,
     languages: ["javascript", "typescript"],
     fix: "Check authentication in every resolver that accesses data.",
     fixCode:
@@ -403,7 +403,7 @@ export const modernStackRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "Uploadthing file router does not check authentication in the middleware function. Anyone can upload files to your storage.",
-    pattern: /\.middleware\s*\(\s*(?:async\s+)?\(\s*\{?\s*(?:req|request)?\s*\}?\s*\)\s*=>\s*\{?(?:(?!auth\s*\(|getServerSession|currentUser|getUser|session|userId|clerkClient|getToken)[\s\S]){5,}?(?:return|files|metadata)/g,
+    pattern: /\.middleware\s*\(\s*(?:async\s+)?\(\s*(?:\{\s*(?:(?:req|request)\s*)?\}\s*|(?:req|request)\s*)?\)\s*=>\s*(?:\{\s*)?\S(?:(?!auth\s*\(|getServerSession|currentUser|getUser|session|userId|clerkClient|getToken)[\s\S]){4,}?(?:return|files|metadata)/g,
     languages: ["javascript", "typescript"],
     fix: "Always verify authentication in Uploadthing middleware before allowing uploads.",
     fixCode:
@@ -467,7 +467,7 @@ export const modernStackRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "Convex query or mutation accesses data without verifying user identity. Convex functions are callable by any client by default.",
-    pattern: /(?:query|mutation)\s*\(\s*\{[\s\S]{0,300}?handler\s*:\s*(?:async\s+)?\(\s*(?:ctx|context)\s*(?:,\s*args)?\s*\)\s*=>[\s\S]{0,300}?ctx\.db\.(?:get|query|insert|patch|delete|replace)(?:(?!ctx\.auth\.getUserIdentity|identity|userId|user)[\s\S]){0,200}/g,
+    pattern: /(?:query|mutation)\s*\(\s*\{[\s\S]{0,300}?handler\s*:\s*(?:async\s+)?\(\s*(?:ctx|context)(?:\s*,\s*args)?\s*\)\s*=>[\s\S]{0,300}?ctx\.db\.(?:get|query|insert|patch|delete|replace)(?:(?!ctx\.auth\.getUserIdentity|identity|userId|user)[\s\S]){0,200}/g,
     languages: ["javascript", "typescript"],
     fix: "Check user identity at the start of every Convex function that accesses data.",
     fixCode:
@@ -695,7 +695,7 @@ export const modernStackRules: SecurityRule[] = [
     owasp: "A03:2025 Injection",
     description:
       "User input is interpolated into a Supabase .ilike() or .like() pattern via template literal or concatenation. Special characters (%, _, \\) in the input can modify the pattern, and PostgREST filter syntax characters can break the filter entirely.",
-    pattern: /\.(?:ilike|like)\s*\(\s*["'][^"']+["']\s*,\s*(?:`[^`]*\$\{|["'][^"']*["']\s*\+\s*(?!\s*["']))/gi,
+    pattern: /\.(?:ilike|like)\s*\(\s*["'][^"']+["']\s*,\s*(?:`[^`]*\$\{|["'][^"']*["']\s*\+\s*[^\s"'])/gi,
     languages: ["javascript", "typescript"],
     fix: "Escape special pattern characters (%, _, \\) in user input before using in ilike/like filters.",
     fixCode:

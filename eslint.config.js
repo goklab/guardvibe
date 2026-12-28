@@ -53,15 +53,6 @@ export default tseslint.config(
     },
   },
   {
-    // Declarative security rule regex definitions (750 patterns).
-    // Runtime ReDoS safety is enforced on every pattern by tests/meta/redos.test.ts
-    // and tests/fuzz/rules-redos.test.ts against pathological inputs.
-    files: ["src/data/rules/**/*.ts"],
-    rules: {
-      "regexp/no-super-linear-backtracking": "off",
-    },
-  },
-  {
     ignores: ["build/**", "node_modules/**", "tests/**"],
   }
 );

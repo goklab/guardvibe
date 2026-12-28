@@ -44,13 +44,22 @@ function isExcepted(ruleId: string, filePath: string, exceptions: PolicyExceptio
     if (exc.files && exc.files.length > 0) {
       const matches = exc.files.some(pattern => {
         if (pattern.includes("*")) {
-          // Safe glob-to-regex: escape all regex metacharacters except our converted .*
-          const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-          try {
-            return new RegExp(`^${escaped}$`).test(filePath);
-          } catch {
-            return false; // malformed pattern — skip safely
+          // Linear-time O(N*M) wildcard matcher — immune to ReDoS regardless of '*' count
+          if (pattern.length > 512) return false;
+          let pi = 0, si = 0, starIdx = -1, matchIdx = 0;
+          while (si < filePath.length) {
+            if (pi < pattern.length && pattern[pi] === filePath[si]) {
+              pi++; si++;
+            } else if (pi < pattern.length && pattern[pi] === "*") {
+              starIdx = pi; matchIdx = si; pi++;
+            } else if (starIdx !== -1) {
+              pi = starIdx + 1; matchIdx++; si = matchIdx;
+            } else {
+              return false;
+            }
           }
+          while (pi < pattern.length && pattern[pi] === "*") pi++;
+          return pi === pattern.length;
         }
         return filePath.includes(pattern);
       });

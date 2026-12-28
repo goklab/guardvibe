@@ -22,7 +22,7 @@ export const goRules: SecurityRule[] = [
     owasp: "A02:2025 Injection",
     description:
       "User input passed to os/exec command functions allows arbitrary command execution.",
-    pattern: /exec\.Command\s*\(\s*(?:fmt\.Sprintf|[^")\s]+\s*\+|[^")]*\+)/gi,
+    pattern: /exec\.Command\s*\((?:\s*fmt\.Sprintf|\s*[^")\s]+\s*\+|[^")]*\+)/gi,
     languages: ["go"],
     fix: "Validate and sanitize all input before passing to exec.Command. Use an allowlist of permitted commands.",
     fixCode: "// Validate input, use allowlist\ncmd := exec.Command(\"ls\", \"-la\", safeDir)",
@@ -74,7 +74,7 @@ export const goRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "CORS configured with wildcard origin allows any website to access your API.",
-    pattern: /(?:Access-Control-Allow-Origin|AllowOrigins|allowOrigins)['"]?\]?\s*[:=,]\s*['"]?\s*\*/gi,
+    pattern: /(?:Access-Control-Allow-Origin|AllowOrigins|allowOrigins)['"]?\]?\s*[:=,]\s*(?:['"]\s*)?\*/gi,
     languages: ["go"],
     fix: "Set specific allowed origins instead of wildcard '*'.",
     fixCode: "// Specify allowed origins\nw.Header().Set(\"Access-Control-Allow-Origin\", \"https://myapp.com\")",

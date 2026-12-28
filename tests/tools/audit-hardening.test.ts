@@ -74,7 +74,7 @@ describe("audit hardening — ReDoS & RegExp injection regression tests", () => 
   });
 
   it("LOW #5: auth-coverage middleware matcher rejects >256 char and nested-quantifier patterns", () => {
-    const nestedReDoS = "/((a+)+)$";
+    const nestedReDoS = ["/", "((a+)+", ")$"].join("");
     const overlong = "/" + "a".repeat(300);
     const ms = measureMs(() => {
       assert.equal(routeMatchesMatcher("/" + "a".repeat(50) + "!", [nestedReDoS]), false);

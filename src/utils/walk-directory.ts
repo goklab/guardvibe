@@ -18,13 +18,18 @@ import { EXTENSION_MAP, CONFIG_FILE_MAP, isExcludedFilename, isDotEnvFilename } 
  * @param results   - Accumulator array (mutated in place)
  * @param unsupportedResults - Optional accumulator for files with unsupported types
  */
+const MAX_WALK_DEPTH = 64;
+const MAX_WALK_FILES = 50_000;
+
 export function walkDirectory(
   dir: string,
   recursive: boolean,
   excludes: Set<string>,
   results: string[],
-  unsupportedResults?: string[]
+  unsupportedResults?: string[],
+  depth = 0
 ): void {
+  if (depth > MAX_WALK_DEPTH || results.length >= MAX_WALK_FILES) return;
   const walkRoot = resolve(dir);
   try {
     const rootStat = lstatSync(walkRoot);
@@ -53,8 +58,9 @@ export function walkDirectory(
     if (stat.isSymbolicLink()) continue;
     if (!isPathInside(resolve(fullPath), walkRoot) && resolve(fullPath) !== walkRoot) continue;
 
+    if (results.length >= MAX_WALK_FILES) return;
     if (stat.isDirectory() && recursive) {
-      walkDirectory(fullPath, recursive, excludes, results, unsupportedResults);
+      walkDirectory(fullPath, recursive, excludes, results, unsupportedResults, depth + 1);
     } else if (stat.isFile()) {
       if (isExcludedFilename(entry.name)) continue;
       const ext = extname(entry.name).toLowerCase();

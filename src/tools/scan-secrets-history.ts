@@ -32,12 +32,12 @@ function getCommitList(cwd: string, maxCommits: number): CommitInfo[] {
 }
 
 function getCommitDiff(cwd: string, commitHash: string): string {
-  return execGit(["diff-tree", "--no-commit-id", "-r", "--diff-filter=ACMR", "--name-only", commitHash], cwd);
+  return execGit(["diff-tree", "--no-commit-id", "-r", "--diff-filter=ACMR", "--name-only", "--end-of-options", commitHash], cwd);
 }
 
 function getFileAtCommit(cwd: string, commitHash: string, filePath: string): string | null {
   try {
-    return execFileSync("git", ["show", `${commitHash}:${filePath}`], {
+    return execFileSync("git", ["show", "--end-of-options", `${commitHash}:${filePath}`], {
       cwd, encoding: "utf-8", timeout: 10000,
     });
   } catch {
@@ -46,14 +46,14 @@ function getFileAtCommit(cwd: string, commitHash: string, filePath: string): str
 }
 
 function _fileExistsAtHead(cwd: string, filePath: string): boolean {
-  const result = execGit(["cat-file", "-e", `HEAD:${filePath}`], cwd);
+  const result = execGit(["cat-file", "-e", "--end-of-options", `HEAD:${filePath}`], cwd);
   // cat-file -e returns empty on success, error message on failure
   return result === "";
 }
 
 function getFileAtHead(cwd: string, filePath: string): string | null {
   try {
-    return execFileSync("git", ["show", `HEAD:${filePath}`], {
+    return execFileSync("git", ["show", "--end-of-options", `HEAD:${filePath}`], {
       cwd, encoding: "utf-8", timeout: 10000,
     });
   } catch {

@@ -68,7 +68,7 @@ export const nextjsRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "Middleware or proxy has overly broad public path matcher that may accidentally expose protected routes.",
-    pattern: /(?:matcher|config)\s*[=:]\s*[\s\S]*?["']\/\(\.\*\)["']/g,
+    pattern: /(?:matcher|config)\s*[=:][\s\S]*?["']\/\(\.\*\)["']/g,
     languages: ["javascript", "typescript"],
     fix: "Use specific path matchers instead of catch-all patterns.",
     fixCode:
@@ -98,7 +98,7 @@ export const nextjsRules: SecurityRule[] = [
     description:
       "Dynamic route parameters (params, searchParams) are used directly in database queries or operations without validation.",
     pattern:
-      /(?:(?:await\s+)?(?:params|searchParams))\s*[\)\.\[]\s*["']?\w+["']?\s*[\]\)]?\s*(?:;|\))\s*[\s\S]*?(?:query|execute|findUnique|findFirst|findMany|delete|update|create)\s*\(/g,
+      /(?:(?:await\s+)?(?:params|searchParams))\s*[\)\.\[]\s*["']?\w+["']?(?:\s*[\]\)])?\s*(?:;|\))[\s\S]*?(?:query|execute|findUnique|findFirst|findMany|delete|update|create)\s*\(/g,
     languages: ["javascript", "typescript"],
     fix: "Always validate and sanitize dynamic route parameters before using them in queries.",
     fixCode:
@@ -160,7 +160,7 @@ export const nextjsRules: SecurityRule[] = [
     description:
       "revalidateTag() or revalidatePath() is called in a route handler without authentication check. Anyone could trigger cache invalidation.",
     pattern:
-      /(?:GET|POST|PUT|DELETE)\s*\([\s\S]*?(?:revalidateTag|revalidatePath)\s*\([\s\S]*?(?![\s\S]*?(?:auth\s*\(|getServerSession|currentUser))/g,
+      /(?:GET|POST|PUT|DELETE)\s*\((?:(?!auth\s*\(|getServerSession|currentUser)[\s\S]){0,500}?(?:revalidateTag|revalidatePath)\s*\(/g,
     languages: ["javascript", "typescript"],
     fix: "Protect revalidation endpoints with authentication or a secret token.",
     fixCode:

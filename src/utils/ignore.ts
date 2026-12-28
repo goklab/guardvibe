@@ -67,42 +67,64 @@ export function isIgnored(entries: IgnoreEntry[], ruleId: string, filePath?: str
 }
 
 /**
- * Simple glob matcher: * matches non-slash chars, ** matches anything including slashes.
+ * Linear-time substring glob matcher (O(N*M), zero RegExp / zero ReDoS):
+ * '*' matches non-slash chars, '**' matches any chars including slashes,
+ * '?' matches a single non-slash char. Matches anywhere inside the normalized path
+ * (preserving prior unanchored semantics).
  */
-function matchGlob(pattern: string, path: string): boolean {
-  // Normalize
-  const normalizedPath = path.replace(/\\/g, "/");
-
-  // Convert glob to regex
-  let regexStr = "";
-  let i = 0;
-  while (i < pattern.length) {
-    if (pattern[i] === "*" && pattern[i + 1] === "*") {
-      regexStr += ".*";
-      i += 2;
-      if (pattern[i] === "/") i++; // skip trailing slash after **
-    } else if (pattern[i] === "*") {
-      regexStr += "[^/]*";
-      i++;
-    } else if (pattern[i] === "?") {
-      regexStr += "[^/]";
-      i++;
-    } else if (".+^${}()|[]\\".includes(pattern[i])) {
-      regexStr += "\\" + pattern[i];
-      i++;
-    } else {
-      regexStr += pattern[i];
-      i++;
+function matchGlobAt(pattern: string, path: string, startPos: number): boolean {
+  const m = pattern.length;
+  const n = path.length;
+  // DP over pattern index: reachable[j] = pattern[0..j) matches path[startPos..i)
+  let dp = new Uint8Array(m + 1);
+  dp[0] = 1;
+  // Advance epsilon transitions (* / ** / **/)
+  const closeEpsilon = (arr: Uint8Array): void => {
+    for (let j = 0; j < m; j++) {
+      if (!arr[j]) continue;
+      if (pattern[j] === "*" && pattern[j + 1] === "*") {
+        const next = pattern[j + 2] === "/" ? j + 3 : j + 2;
+        arr[next] = 1;
+      } else if (pattern[j] === "*") {
+        arr[j + 1] = 1;
+      }
     }
-  }
+  };
+  closeEpsilon(dp);
+  if (dp[m]) return true;
 
-  try {
-    // regexStr is built from explicitly escaped glob chars (see line 90), not raw input.
-    // guardvibe-ignore VG126
-    return new RegExp(regexStr).test(normalizedPath);
-  } catch {
-    return false;
+  for (let i = startPos; i < n; i++) {
+    const ch = path[i];
+    const next = new Uint8Array(m + 1);
+    for (let j = 0; j < m; j++) {
+      if (!dp[j]) continue;
+      if (pattern[j] === "*" && pattern[j + 1] === "*") {
+        // '**' consumes any character (including '/') and stays at j
+        next[j] = 1;
+      } else if (pattern[j] === "*") {
+        if (ch !== "/") next[j] = 1;
+      } else if (pattern[j] === "?") {
+        if (ch !== "/") next[j + 1] = 1;
+      } else if (pattern[j] === ch) {
+        next[j + 1] = 1;
+      }
+    }
+    closeEpsilon(next);
+    if (next[m]) return true;
+    dp = next;
   }
+  return false;
+}
+
+function matchGlob(pattern: string, path: string): boolean {
+  if (pattern.length === 0) return true;
+  if (pattern.length > 512) return false;
+  const normalizedPath = path.replace(/\\/g, "/");
+  const normalizedPattern = pattern.replace(/\\/g, "/");
+  for (let start = 0; start <= normalizedPath.length; start++) {
+    if (matchGlobAt(normalizedPattern, normalizedPath, start)) return true;
+  }
+  return false;
 }
 
 export function resetIgnoreCache(): void {
