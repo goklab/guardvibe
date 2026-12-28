@@ -12,7 +12,7 @@ export const apiSecurityRules: SecurityRule[] = [
     description:
       "API endpoint accesses a resource by user-supplied ID without verifying that the authenticated user owns or has access to that resource. This is the #1 API vulnerability (BOLA/IDOR).",
     pattern:
-      /(?:findUnique|findFirst|findById|findOne|getOne)\s*\(\s*\{?\s*(?:where\s*:\s*\{)?\s*(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)/gi,
+      /(?:findUnique|findFirst|findById|findOne|getOne)\s*\(\s*(?:\{\s*)?(?:where\s*:\s*\{\s*)?(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)/gi,
     languages: ["javascript", "typescript"],
     fix: "Verify ownership before returning the resource: compare user.id === resource.ownerId, scope the query with { where: { id, userId } }, or enforce RLS.",
     fixCode:
@@ -27,7 +27,7 @@ export const apiSecurityRules: SecurityRule[] = [
     description:
       "Delete or update operation uses user-supplied ID without verifying resource ownership. Any authenticated user can modify or delete other users' resources.",
     pattern:
-      /(?:delete|update|destroy|remove)\s*\(\s*\{?\s*(?:where\s*:\s*\{)?\s*(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)(?:(?!userId|user_id|ownerId|owner_id|createdBy|created_by|author|authorId|author_id|email|userEmail|accountId|account_id|tenantId|tenant_id|orgId|org_id|organizationId|projectId|project_id|workspaceId|workspace_id|teamId|team_id)[\s\S]){0,200}?\}/gi,
+      /(?:delete|update|destroy|remove)\s*\(\s*(?:\{\s*)?(?:where\s*:\s*\{\s*)?(?:id|_id)\s*:\s*(?:req\.(?:params|query|body)|params\.|args\.|input\.)(?:(?!userId|user_id|ownerId|owner_id|createdBy|created_by|author|authorId|author_id|email|userEmail|accountId|account_id|tenantId|tenant_id|orgId|org_id|organizationId|projectId|project_id|workspaceId|workspace_id|teamId|team_id)[\s\S]){0,200}?\}/gi,
     languages: ["javascript", "typescript"],
     fix: "Verify ownership before mutating: require user.id === resource.ownerId, include userId in the where clause, or enforce RLS.",
     fixCode:
@@ -61,7 +61,7 @@ export const apiSecurityRules: SecurityRule[] = [
     description:
       "Request body is spread directly into a database create/update operation. Attackers can inject extra fields (like role, isAdmin, price) that the API didn't intend to accept.",
     pattern:
-      /(?:create|update|upsert|insert)\s*\(\s*\{[\s\S]{0,100}?(?:\.\.\.(?:req\.body|body|input|data|args)|(?:data|values)\s*:\s*(?:req\.body|body|input))\s*\}|(?:findByIdAndUpdate|findOneAndUpdate|findOneAndReplace|updateOne|updateMany|replaceOne)\s*\(\s*[^,()]+,\s*req\.(?:body|query)\s*[,)]/gi,
+      /(?:create|update|upsert|insert)\s*\(\s*\{[\s\S]{0,100}?(?:\.\.\.(?:req\.body|body|input|data|args)|(?:data|values)\s*:\s*(?:req\.body|body|input))\s*\}|(?:findByIdAndUpdate|findOneAndUpdate|findOneAndReplace|updateOne|updateMany|replaceOne)\s*\([^,()]+,\s*req\.(?:body|query)\s*[,)]/gi,
     languages: ["javascript", "typescript"],
     fix: "Explicitly pick allowed fields instead of spreading the entire request body. Use a validation schema (zod) to define exactly which fields are accepted.",
     fixCode:

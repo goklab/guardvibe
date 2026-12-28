@@ -30,6 +30,7 @@ export const CONFIG_FILE_MAP: Record<string, string> = {
   "fly.toml": "fly-config",
   "render.yaml": "render-config",
   "netlify.toml": "netlify-config",
+  "yarn.lock": "lockfile",
 };
 
 /** Directory names excluded from filesystem scans by default. */

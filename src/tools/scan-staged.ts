@@ -26,7 +26,7 @@ function getStagedFiles(cwd: string): string[] {
 
 function getStagedContent(filePath: string, cwd: string): string | null {
   try {
-    return execFileSync("git", ["show", `:${filePath}`], {
+    return execFileSync("git", ["show", "--end-of-options", `:${filePath}`], {
       cwd,
       encoding: "utf-8",
       timeout: 5000,

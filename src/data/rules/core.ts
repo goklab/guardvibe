@@ -79,7 +79,7 @@ export const coreRules: SecurityRule[] = [
     owasp: "A02:2025 Injection",
     description: "User input passed to shell command functions. This allows arbitrary command execution.",
     pattern:
-      /(?:(?:child_process|cp)[\s\S]*?(?:exec|execSync|spawn|spawnSync)|\.exec(?:Sync)?\s*\(|\.spawn(?:Sync)?\s*\(|os\.system|os\.popen|subprocess\.(?:call|run|Popen)|shell_exec)\s*\(\s*(?:`[^`]*\$\{|['"][^'"]*['"]\s*\+|f['"][^'"]*\{|.*(?:req\.|request\.|params\.|body\.|input|argv))/gi,
+      /(?:(?:child_process|cp)[\s\S]*?(?:exec|execSync|spawn|spawnSync)|\.exec(?:Sync)?\s*\(|\.spawn(?:Sync)?\s*\(|os\.system|os\.popen|subprocess\.(?:call|run|Popen)|shell_exec)\s*\((?:\s*`[^`]*\$\{|\s*['"][^'"]*['"]\s*\+|\s*f['"][^'"]*\{|[^\n)]*(?:req\.|request\.|params\.|body\.|input|argv))/gi,
     languages: ["javascript", "typescript", "python", "go", "shell"],
     fix: "Avoid shell commands with user input. Use allowlists and input validation. Prefer spawn() with array arguments. Python: use subprocess.run([...]) with list arguments, never shell=True with user input.",
     fixCode: "// Use spawn with array arguments (no shell)\nimport { spawn } from 'child_process';\nspawn('ls', ['-la', directory]);",
@@ -175,7 +175,7 @@ export const coreRules: SecurityRule[] = [
     description:
       "CORS configured with wildcard (*) origin allows any website to make requests to your API.",
     pattern:
-      /(?:(?:cors|Access-Control-Allow-Origin)['"]?\]?\s*[:=(]\s*['"]?\s*\*|origin\s*:\s*['"]?\s*\*\s*['"]?|CORS_ORIGINS['"]?\]?\s*=\s*['"]?\s*\*)/gi,
+      /(?:(?:cors|Access-Control-Allow-Origin)['"]?\]?\s*[:=(]\s*(?:['"]\s*)?\*|origin\s*:\s*(?:['"]\s*)?\*\s*['"]?|CORS_ORIGINS['"]?\]?\s*=\s*(?:['"]\s*)?\*)/gi,
     languages: ["javascript", "typescript", "python", "go"],
     fix: "Set specific allowed origins: cors({ origin: ['https://myapp.com'] }). Never use wildcard with authentication.",
     fixCode: "// Specify allowed origins\nimport cors from 'cors';\napp.use(cors({ origin: ['https://myapp.com'] }));",
@@ -295,7 +295,7 @@ export const coreRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description: "Cookies set without secure, httpOnly, or sameSite flags.",
     pattern:
-      /(?:\bcookie|setCookie|set-cookie|res\.cookie)[ \t]*\([^)]*(?!(?:.*secure|.*httpOnly|.*sameSite))/gi,
+      /(?:\bcookie|setCookie|set-cookie|res\.cookie)[ \t]*\((?![^)]*(?:secure|httpOnly|sameSite))[^)]*/gi,
     languages: ["javascript", "typescript"],
     fix: "Set all security flags: { secure: true, httpOnly: true, sameSite: 'strict' }.",
     fixCode: "res.cookie('session', token, {\n  secure: true,\n  httpOnly: true,\n  sameSite: 'strict',\n  maxAge: 3600000\n});",
@@ -362,7 +362,7 @@ export const coreRules: SecurityRule[] = [
     owasp: "A02:2025 Cryptographic Failures",
     description:
       "JWT verification does not specify allowed algorithms or explicitly allows 'none'. Attackers can forge tokens by setting alg:none in the header, bypassing signature verification entirely.",
-    pattern: /(?:jwt\.verify|jwtVerify|verifyToken)\s*\(\s*[^,]+,\s*[^,]+(?:\s*\)|\s*,\s*\{(?:(?!algorithms)[\s\S]){0,200}?\})|algorithms\s*:\s*\[\s*['"]none['"]/gi,
+    pattern: /(?:jwt\.verify|jwtVerify|verifyToken)\s*\([^,]+,[^,)]+(?:\)|,\s*\{(?:(?!algorithms)[\s\S]){0,200}?\})|algorithms\s*:\s*\[\s*['"]none['"]/gi,
     languages: ["javascript", "typescript"],
     fix: "Always specify allowed algorithms explicitly in jwt.verify(). Never allow 'none'.",
     fixCode:

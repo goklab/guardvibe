@@ -86,8 +86,11 @@ export async function queryOsvBatch(
 
       const fullVulns: OsvVulnerability[] = [];
       for (const bv of batchVulns) {
+        if (typeof bv.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$/.test(bv.id)) {
+          continue;
+        }
         try {
-          const vulnResponse = await fetch(`https://api.osv.dev/v1/vulns/${bv.id}`, {
+          const vulnResponse = await fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(bv.id)}`, {
             signal: AbortSignal.timeout(5000),
           });
           if (vulnResponse.ok) {

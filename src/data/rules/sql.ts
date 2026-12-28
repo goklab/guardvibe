@@ -36,7 +36,7 @@ export const sqlRules: SecurityRule[] = [
     owasp: "A01:2025 Broken Access Control",
     description:
       "DELETE or UPDATE without a WHERE clause affects all rows in the table, which is almost always unintentional.",
-    pattern: /\b(?:DELETE\s+FROM\s+\w+\s*;|UPDATE\s+\w+\s+SET\s+(?:(?!WHERE)[^;])*;)/gi,
+    pattern: /\b(?:DELETE\s+FROM\s+\w+\s*;|UPDATE\s+\w+\s+SET\s+[^\s;](?:(?!WHERE)[^;])*;)/gi,
     languages: ["sql"],
     fix: "Always include a WHERE clause. For bulk operations, use explicit WHERE 1=1 to show intent.",
     fixCode:

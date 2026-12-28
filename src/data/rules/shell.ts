@@ -8,7 +8,7 @@ export const shellRules: SecurityRule[] = [
     owasp: "A02:2025 Injection",
     description:
       "Piping downloaded content directly to a shell interpreter (curl|bash, wget|sh) executes arbitrary remote code without inspection.",
-    pattern: /(?:curl|wget)\s+[^|]*\|\s*(?:bash|sh|zsh|ksh|dash|source\s+\/dev\/stdin)|base64\s+(?:-d|--decode)\s+[^|]*\|\s*(?:bash|sh)/gi,
+    pattern: /(?:curl|wget)\s+[^\s|][^|]*\|\s*(?:bash|sh|zsh|ksh|dash|source\s+\/dev\/stdin)|base64\s+(?:-d|--decode)\s+(?:[^\s|][^|]*)?\|\s*(?:bash|sh)/gi,
     languages: ["shell"],
     fix: "Download the script first, inspect it, then execute: curl -o script.sh URL && chmod +x script.sh && ./script.sh",
     fixCode:
@@ -50,7 +50,7 @@ export const shellRules: SecurityRule[] = [
     owasp: "A07:2025 Auth Failures",
     description:
       "Passing passwords via echo/pipe to sudo or as command-line arguments exposes them in process lists and shell history.",
-    pattern: /(?:echo\s+['"]?[^'"|\n]+['"]?\s*\|\s*sudo\s+-[Ss]|(?:mysql|psql|mongosh?)\s+.*-p\s*['"]?\w+['"]?)/gi,
+    pattern: /(?:echo\s+(?:['"][^'"|\n]+['"]\s*|[^\s'"|\n][^'"|\n]*)\|\s*sudo\s+-[Ss]|(?:mysql|psql|mongosh?)\s+(?:[^\s\n][^\n]*)?-p\s*['"]?\w+['"]?)/gi,
     languages: ["shell"],
     fix: "Use SSH keys, sudo NOPASSWD for CI, or credential files instead of inline passwords.",
     fixCode:

@@ -80,7 +80,7 @@ export const firebaseRules: SecurityRule[] = [
     severity: "high",
     owasp: "A07:2025 Identification and Authentication Failures",
     description: "signInWithCustomToken used with unvalidated token source. Custom tokens must be generated and verified server-side.",
-    pattern: /signInWithCustomToken\s*\(\s*\w*\s*,\s*(?:req\.body|request\.body|params\.|searchParams|query\.|formData|url\.)/gi,
+    pattern: /signInWithCustomToken\s*\((?:\s*\w+)?\s*,\s*(?:req\.body|request\.body|params\.|searchParams|query\.|formData|url\.)/gi,
     languages: ["javascript", "typescript"],
     fix: "Generate custom tokens server-side with Firebase Admin SDK. Never accept custom tokens from client input.",
     fixCode: '// Server-side: generate custom token\nimport { getAuth } from "firebase-admin/auth";\nconst customToken = await getAuth().createCustomToken(uid);\n\n// Client-side: only use tokens from your own server\nconst res = await fetch("/api/auth/custom-token");\nconst { token } = await res.json();\nawait signInWithCustomToken(auth, token);',

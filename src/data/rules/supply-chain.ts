@@ -137,7 +137,7 @@ export const supplyChainRules: SecurityRule[] = [
     owasp: "A03:2025 Software Supply Chain Failures",
     description:
       "Package script deletes its own files after execution (fs.unlinkSync, rm -f on script files). This is a forensic evasion technique used by advanced supply chain malware — the payload runs, then erases evidence of its existence.",
-    pattern: /["'](?:post|pre)install["']\s*:\s*["'][^"']*(?:unlinkSync|rm\s+-[rf]+\s+.*(?:setup|install|hook)|rimraf\s+.*(?:setup|install|hook))/gi,
+    pattern: /["'](?:post|pre)install["']\s*:\s*["'][^"']*(?:unlinkSync|rm\s+-[rf]+\s+(?:[^\s"'][^"']*)?(?:setup|install|hook)|rimraf\s+(?:[^\s"'][^"']*)?(?:setup|install|hook))/gi,
     languages: ["json"],
     fix: "Investigate packages with self-deleting install scripts. This is a strong indicator of malicious intent.",
     fixCode:
@@ -281,5 +281,50 @@ export const supplyChainRules: SecurityRule[] = [
     compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
     exploit:
       "Attacker leverages Session's anonymity-by-design file relay (no DNS exposure, encrypted at the network layer, no account binding) to exfiltrate stolen credentials. Any code or dependency that posts to filev2.getsession.org is almost certainly an installed credential stealer staged by a supply-chain compromise — most often a malicious npm preinstall script that has already executed once on this host.",
+  },
+  {
+    id: "VG1405",
+    name: "@system-inc/cohere-darwin-arm64 0.2.989 Malicious npm Package (GHSA-3vrg-7qqp-h2cj)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "GHSA-3vrg-7qqp-h2cj (OSV MAL-2026-21857, CWE-506, published 2026-12-14) classifies @system-inc/cohere-darwin-arm64 version 0.2.989 on npm as embedded malicious code. Any host that installed or executed this exact release should be treated as compromised, with secrets and keys rotated from a clean machine. This rule matches only the exact package name and exact compromised version (0.2.989) across package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock — clean versions are never flagged.",
+    pattern:
+      /(?:["']@system-inc\/cohere-darwin-arm64["']\s*:\s*["'](?:=\s*)?0\.2\.989["']|(?:node_modules\/|["'])@system-inc\/cohere-darwin-arm64["']\s*:\s*\{\s*"version"\s*:\s*"0\.2\.989"|(?:^|[\s'"/])@system-inc\/cohere-darwin-arm64@0\.2\.989(?![0-9.])|["']?@system-inc\/cohere-darwin-arm64["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?0\.2\.989["']?(?![0-9.])|["']?@system-inc\/cohere-darwin-arm64@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?0\.2\.989"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @system-inc/cohere-darwin-arm64@0.2.989 from dependencies and lockfiles immediately, rebuild lockfiles against a clean version or remove the dependency, and rotate all credentials/keys accessible from any host or CI runner where it was installed (see GHSA-3vrg-7qqp-h2cj).",
+    fixCode:
+      '// package.json — remove or pin away from the compromised 0.2.989 release\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1406",
+    name: "@exla/rudder 5.1.49 / 5.1.57 Malicious npm Package (GHSA-f8wm-jh3r-5jcj)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "GHSA-f8wm-jh3r-5jcj (CWE-506, published 2026-12-14) classifies @exla/rudder versions 5.1.49 and 5.1.57 on npm as embedded malicious code. Any host that installed or executed either exact release should be treated as compromised, with secrets and keys rotated from a clean machine. This rule matches only the exact package name and exact compromised versions (5.1.49, 5.1.57) across package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock — clean versions are never flagged.",
+    pattern:
+      /(?:["']@exla\/rudder["']\s*:\s*["'](?:=\s*)?(?:5\.1\.49|5\.1\.57)["']|(?:node_modules\/|["'])@exla\/rudder["']\s*:\s*\{\s*"version"\s*:\s*"(?:5\.1\.49|5\.1\.57)"|(?:^|[\s'"/])@exla\/rudder@(?:5\.1\.49|5\.1\.57)(?![0-9.])|["']?@exla\/rudder["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:5\.1\.49|5\.1\.57)["']?(?![0-9.])|["']?@exla\/rudder@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:5\.1\.49|5\.1\.57)"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @exla/rudder@5.1.49 and @exla/rudder@5.1.57 from dependencies and lockfiles immediately, pin to a verified clean release or remove the dependency, and rotate all credentials/keys accessible from any host or CI runner where either version was installed (see GHSA-f8wm-jh3r-5jcj).",
+    fixCode:
+      '// package.json — remove or pin away from compromised 5.1.49 / 5.1.57 releases\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1407",
+    name: "@dprint/darwin-x64 0.67.1 Malicious npm Package (GHSA-fxr8-mv7q-6p94)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "GHSA-fxr8-mv7q-6p94 (CWE-506, published 2026-12-21) classifies @dprint/darwin-x64 version 0.67.1 on npm as embedded malicious code. Any host that installed or executed this exact release should be treated as compromised, with secrets and keys rotated from a clean machine. This rule matches only the exact package name and exact compromised version (0.67.1) across package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock — clean versions are never flagged.",
+    pattern:
+      /(?:["']@dprint\/darwin-x64["']\s*:\s*["'](?:=\s*)?0\.67\.1["']|(?:node_modules\/|["'])@dprint\/darwin-x64["']\s*:\s*\{\s*"version"\s*:\s*"0\.67\.1"|(?:^|[\s'"/])@dprint\/darwin-x64@0\.67\.1(?![0-9.])|["']?@dprint\/darwin-x64["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?0\.67\.1["']?(?![0-9.])|["']?@dprint\/darwin-x64@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?0\.67\.1"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @dprint/darwin-x64@0.67.1 from dependencies and lockfiles immediately, pin to a verified clean release, and rotate all credentials/keys accessible from any host or CI runner where it was installed (see GHSA-fxr8-mv7q-6p94).",
+    fixCode:
+      '// package.json — remove or pin away from the compromised 0.67.1 release\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
   },
 ];

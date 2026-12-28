@@ -7,7 +7,7 @@ export const dockerfileRules: SecurityRule[] = [
     severity: "high",
     owasp: "A05:2025 Security Misconfiguration",
     description: "Dockerfile has no USER instruction. Container will run as root, increasing attack surface.",
-    pattern: /^FROM\s+\S+(?:(?!^USER\s)[\s\S])*$/gim,
+    pattern: /^FROM\s+\S+(?:\r?\n(?:(?!^USER\s)[\s\S])*)?$/gim,
     languages: ["dockerfile"],
     fix: "Add a USER instruction after installing dependencies: USER node (or appropriate non-root user).",
     fixCode: "FROM node:20-alpine\nRUN addgroup -S app && adduser -S app -G app\n# ... install dependencies ...\nUSER app\nCMD [\"node\", \"server.js\"]",
@@ -19,7 +19,7 @@ export const dockerfileRules: SecurityRule[] = [
     severity: "medium",
     owasp: "A05:2025 Security Misconfiguration",
     description: "COPY . . before RUN install copies everything including secrets into the image layer history.",
-    pattern: /COPY\s+\.\s+\.\s*\n[\s\S]*?RUN\s+.*(?:npm|pip|go|bundle|cargo)\s+install/gi,
+    pattern: /COPY[ \t]+\.[ \t]+\.[ \t]*\n[\s\S]*?RUN[ \t]+(?:[^\s\n][^\n]*)?(?:npm|pip|go|bundle|cargo)\s+install/gi,
     languages: ["dockerfile"],
     fix: "Copy only dependency files first (package.json, requirements.txt), then install, then copy source.",
     fixCode: "# Copy dependency files first\nCOPY package.json package-lock.json ./\nRUN npm ci --production\n# Then copy source\nCOPY . .",
@@ -43,7 +43,7 @@ export const dockerfileRules: SecurityRule[] = [
     severity: "critical",
     owasp: "A01:2025 Broken Access Control",
     description: "Secrets hardcoded in ENV instruction are visible in image history and to anyone with image access.",
-    pattern: /ENV\s+\S*(?:KEY|SECRET|PASSWORD|TOKEN|CREDENTIAL)\S*\s*=?\s*\S+/gi,
+    pattern: /ENV\s+\S*(?:KEY|SECRET|PASSWORD|TOKEN|CREDENTIAL)\S*(?:\s*=\s*|\s+)\S+/gi,
     languages: ["dockerfile"],
     fix: "Use runtime environment variables or Docker secrets instead of baking secrets into the image.",
     fixCode: "# Don't bake secrets in image\n# Instead, pass at runtime:\n# docker run -e SECRET_KEY=xxx myapp\n# Or use Docker secrets / .env file",
@@ -71,7 +71,7 @@ export const dockerfileRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "Docker socket (/var/run/docker.sock) is mounted into a container. This grants the container full control over the Docker daemon — equivalent to root access on the host. CVE-2025-9074 and numerous container escape attacks exploit this.",
-    pattern: /(?:-v|--volume|volumes:)\s*.*\/var\/run\/docker\.sock/gi,
+    pattern: /(?:-v|--volume|volumes:)[^\n]*\/var\/run\/docker\.sock/gi,
     languages: ["yaml", "dockerfile", "shell"],
     fix: "Never mount the Docker socket into application containers. Use Docker-in-Docker (dind) with TLS for CI runners that need Docker access.",
     fixCode:
@@ -85,7 +85,7 @@ export const dockerfileRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "Dockerfile has CMD or ENTRYPOINT but no HEALTHCHECK instruction. Without health checks, orchestrators cannot detect when the application is unresponsive, leading to silent failures and stale container routing.",
-    pattern: /^FROM\s+\S+[\s\S]*?(?:CMD|ENTRYPOINT)\s+(?:(?!HEALTHCHECK)[\s\S])*$/gim,
+    pattern: /^FROM\s+\S+\r?\n[\s\S]*?(?:CMD|ENTRYPOINT)[ \t]+\S(?:(?!HEALTHCHECK)[\s\S])*$/gim,
     languages: ["dockerfile"],
     fix: "Add a HEALTHCHECK instruction to verify the application is responding.",
     fixCode:

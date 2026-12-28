@@ -144,7 +144,7 @@ export const deploymentRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "Port bound to 0.0.0.0 exposes the service to all network interfaces.",
-    pattern: /ports\s*:\s*\n\s*-\s*["']?0\.0\.0\.0:/gm,
+    pattern: /ports[ \t]*:[ \t]*\n\s*-[ \t]*["']?0\.0\.0\.0:/gm,
     languages: ["docker-compose", "yaml"],
     fix: "Bind to 127.0.0.1 for local-only access.",
     fixCode: '# Bind to localhost only\nports:\n  - "127.0.0.1:3000:3000"',
@@ -158,7 +158,7 @@ export const deploymentRules: SecurityRule[] = [
     description:
       "Secret hardcoded in docker-compose environment section. Use Docker secrets or .env file.",
     pattern:
-      /environment\s*:\s*\n(?:\s*-\s*|\s*\w+\s*:\s*)[\s\S]*?(?:SECRET|PASSWORD|TOKEN|KEY|CREDENTIAL)\w*\s*[=:]\s*\S{8,}/gi,
+      /environment[ \t]*:[ \t]*\n[ \t]+(?:-|(?=[\w]+\s*:))[\s\S]*?(?:SECRET|PASSWORD|TOKEN|KEY|CREDENTIAL)\w*\s*[=:]\s*\S{8,}/gi,
     languages: ["docker-compose", "yaml"],
     fix: "Use Docker secrets or reference a .env file instead of hardcoding.",
     fixCode:
@@ -186,7 +186,7 @@ export const deploymentRules: SecurityRule[] = [
     owasp: "A05:2025 Security Misconfiguration",
     description:
       "Mounting the entire host filesystem gives the container excessive access.",
-    pattern: /volumes\s*:\s*\n\s*-\s*["']?(?:\/:|\/etc|\/var|\/root|\/home)\s*:/gm,
+    pattern: /volumes[ \t]*:[ \t]*\n\s*-[ \t]*["']?(?:\/:|\/etc|\/var|\/root|\/home)[ \t]*:/gm,
     languages: ["docker-compose", "yaml"],
     fix: "Mount only specific directories needed by the application.",
     fixCode:
@@ -301,7 +301,7 @@ export const deploymentRules: SecurityRule[] = [
     owasp: "A07:2025 Identification and Authentication Failures",
     description:
       "Kubernetes Secret manifest contains hardcoded base64-encoded values in the data field. These secrets are only base64-encoded (not encrypted) and will be exposed in version control. Use External Secrets, Sealed Secrets, or a secrets manager instead.",
-    pattern: /kind:\s*Secret[\s\S]*?data:[\s\S]*?(?!\s*\{\{)[\w+/=]{8,}/g,
+    pattern: /kind:\s*Secret[\s\S]*?data:[\s\S]*?(?:\n[ \t]+\w+:[ \t]*)(?!\{\{)[\w+/=]{8,}/g,
     languages: ["yaml"],
     fix: "Never commit Secret manifests with hardcoded values. Use External Secrets Operator, Sealed Secrets, or inject secrets via CI/CD pipeline. Store sensitive values in a secrets manager (Vault, AWS Secrets Manager, etc.).",
     fixCode:

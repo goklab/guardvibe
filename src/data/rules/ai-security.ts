@@ -70,7 +70,7 @@ export const aiSecurityRules: SecurityRule[] = [
     description:
       "AI/LLM response content used directly in eval, SQL query, shell exec, redirect, or file write. LLM outputs are untrusted and can be manipulated via prompt injection.",
     pattern:
-      /(?:completion|response|result|message|output|answer|content|text)\s*(?:\.\w+)*\s*(?:\.(?:content|text|choices|data|body|message))\s*[\s\S]{0,100}?(?:eval\s*\(|query\s*\(|exec\s*\(|writeFile|redirect\s*\(|location\s*=)/g,
+      /(?:completion|response|result|message|output|answer|content|text)(?:\s*\.\w+)*\s*\.(?:content|text|choices|data|body|message)[\s\S]{0,100}?(?:eval\s*\(|query\s*\(|exec\s*\(|writeFile|redirect\s*\(|location\s*=)/g,
     languages: ["javascript", "typescript"],
     fix: "Never pass LLM output directly to dangerous functions. Validate, sanitize, and constrain AI responses before use in security-sensitive operations.",
     fixCode:

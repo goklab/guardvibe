@@ -19,7 +19,7 @@ export const terraformRules: SecurityRule[] = [
     severity: "critical",
     owasp: "A05:2025 Security Misconfiguration",
     description: "Security group allows inbound traffic from 0.0.0.0/0 (entire internet).",
-    pattern: /cidr_blocks\s*=\s*\[?\s*["']0\.0\.0\.0\/0["']/gi,
+    pattern: /cidr_blocks\s*=\s*(?:\[\s*)?["']0\.0\.0\.0\/0["']/gi,
     languages: ["terraform"],
     fix: "Restrict cidr_blocks to specific IP ranges needed for access.",
     fixCode: 'ingress {\n  from_port   = 443\n  to_port     = 443\n  protocol    = "tcp"\n  cidr_blocks = ["10.0.0.0/8"]  # Internal only\n}',

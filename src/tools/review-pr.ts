@@ -58,7 +58,7 @@ function getDiffHunks(cwd: string, base: string, file: string): DiffHunk[] {
 
 function getFileContent(cwd: string, file: string): string | null {
   try {
-    return execFileSync("git", ["show", `HEAD:${file}`], { cwd, encoding: "utf-8", timeout: 10000 });
+    return execFileSync("git", ["show", "--end-of-options", `HEAD:${file}`], { cwd, encoding: "utf-8", timeout: 10000 });
   } catch {
     return null;
   }

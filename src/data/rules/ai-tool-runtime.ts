@@ -61,7 +61,7 @@ export const aiToolRuntimeRules: SecurityRule[] = [
     description:
       "MCP server configuration runs a remote script via curl/wget pipe-to-shell, fetches from a raw GitHub gist, or loads code over HTTP from an untrusted host. This is the primary supply-chain vector for MCP tool poisoning attacks: an attacker controls the remote payload, then ships malicious tool definitions, hidden prompt-injection in descriptions, or arbitrary native commands the AI agent will execute. Once the MCP server is registered, every prompt the agent runs trusts that server's tools.",
     pattern:
-      /["'](?:command|cmd|args)["']\s*:[\s\S]{0,300}?(?:(?:curl|wget)\s+\S+[^"']*\|\s*(?:ba)?sh|https?:\/\/(?:gist|raw)\.githubusercontent\.com\/)/gi,
+      /["'](?:command|cmd|args)["']\s*:[\s\S]{0,300}?(?:(?:curl|wget)\s+[^\s"'|]+(?:\s[^"'|]*)?\|\s*(?:ba)?sh|https?:\/\/(?:gist|raw)\.githubusercontent\.com\/)/gi,
     languages: ["json"],
     fix: "Install MCP servers from the official npm registry with a pinned version. Never run remote scripts via pipe-to-shell in MCP commands.",
     fixCode:
