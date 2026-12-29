@@ -327,4 +327,34 @@ export const supplyChainRules: SecurityRule[] = [
       '// package.json — remove or pin away from the compromised 0.67.1 release\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
     compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
   },
+  {
+    id: "VG1410",
+    name: "@id-verne/bb-browser 2026.1225.122415 / 2026.1226.145050 Malicious npm Package (GHSA-7p5w-wx8g-cgwv)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "GHSA-7p5w-wx8g-cgwv (CWE-506, published 2026-12-28) classifies @id-verne/bb-browser versions 2026.1225.122415 and 2026.1226.145050 on npm as embedded malicious code. Any host that installed or executed these exact releases should be treated as compromised, with secrets and keys rotated from a clean machine. This rule matches only the exact package name and exact compromised versions (2026.1225.122415 and 2026.1226.145050) across package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock — clean versions are never flagged.",
+    pattern:
+      /(?:["']@id-verne\/bb-browser["']\s*:\s*["'](?:=\s*)?(?:2026\.1225\.122415|2026\.1226\.145050)["']|(?:node_modules\/|["'])@id-verne\/bb-browser["']\s*:\s*\{\s*"version"\s*:\s*"(?:2026\.1225\.122415|2026\.1226\.145050)"|(?:^|[\s'"/])@id-verne\/bb-browser@(?:2026\.1225\.122415|2026\.1226\.145050)(?![0-9.])|["']?@id-verne\/bb-browser["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:2026\.1225\.122415|2026\.1226\.145050)["']?(?![0-9.])|["']?@id-verne\/bb-browser@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:2026\.1225\.122415|2026\.1226\.145050)"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @id-verne/bb-browser@2026.1225.122415 / 2026.1226.145050 from dependencies and lockfiles immediately, pin to a verified clean release, and rotate all credentials/keys accessible from any host or CI runner where it was installed (see GHSA-7p5w-wx8g-cgwv).",
+    fixCode:
+      '// package.json — remove or pin away from the compromised 2026.1225.122415 / 2026.1226.145050 releases\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1411",
+    name: "@mnemon-dev/mneko 1.0.0-win32-x64 Malicious npm Package (GHSA-vxhr-95mh-5pg8)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "GHSA-vxhr-95mh-5pg8 (CWE-506, published 2026-12-28) classifies @mnemon-dev/mneko version 1.0.0-win32-x64 on npm as embedded malicious code. Any host that installed or executed this exact release should be treated as compromised, with secrets and keys rotated from a clean machine. Only the win32-x64 platform build of 1.0.0 is listed; the other 1.0.0 platform builds and later releases are not flagged. This rule matches only the exact package name and exact compromised version (1.0.0-win32-x64) across package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock — clean versions are never flagged.",
+    pattern:
+      /(?:["']@mnemon-dev\/mneko["']\s*:\s*["'](?:=\s*)?1\.0\.0-win32-x64["']|(?:node_modules\/|["'])@mnemon-dev\/mneko["']\s*:\s*\{\s*"version"\s*:\s*"1\.0\.0-win32-x64"|(?:^|[\s'"/])@mnemon-dev\/mneko@1\.0\.0-win32-x64(?![0-9.])|["']?@mnemon-dev\/mneko["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?1\.0\.0-win32-x64["']?(?![0-9.])|["']?@mnemon-dev\/mneko@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?1\.0\.0-win32-x64"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @mnemon-dev/mneko@1.0.0-win32-x64 from dependencies and lockfiles immediately, pin to a verified clean release, and rotate all credentials/keys accessible from any host or CI runner where it was installed (see GHSA-vxhr-95mh-5pg8).",
+    fixCode:
+      '// package.json — remove or pin away from the compromised 1.0.0-win32-x64 release\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
 ];

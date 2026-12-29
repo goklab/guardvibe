@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.105.0] - 2026-12-29
+
+### Added — 4 rules from daily intel (758 → 762 rules)
+
+- **VG1408 — node-forge** (`CVE-2026-161164` / `GHSA-q5xr-2c22-5qfr`, `CVE-2026-159117` / `GHSA-9qhm-wq3j-j774`, high). Closes the 1.4.x window left after VG1292: a misplaced "=" in base64/PEM data let certificates be altered without breaking the signature (fixed in 1.4.6), and the default `forge.http` host check ignored subjectAltName (fixed in 1.5.0). Flags exact 1.4.x pins and ~1.4.x. 10 tests.
+- **VG1409 — vnu-jar** (`CVE-2026-161211` / `GHSA-h42g-x9f9-rgvr`, critical). Unauthenticated remote code execution and file read in the checker web service through request-supplied Schematron schemas. Flags every release below 26.12.22. 10 tests.
+- **VG1410 — `@id-verne/bb-browser` 2026.1225.122415 and 2026.1226.145050** (`GHSA-7p5w-wx8g-cgwv`, malware). Exact package + exact version matching in `package.json`, `package-lock.json`, `pnpm-lock.yaml` and `yarn.lock`. 2 test groups, 12 assertions.
+- **VG1411 — `@mnemon-dev/mneko` 1.0.0-win32-x64** (`GHSA-vxhr-95mh-5pg8`, malware). Same exact matching; sibling platform builds of 1.0.0 are not flagged. 2 test groups, 10 assertions.
+
+CVE version-pin rule count 380 → 382.
+
 ## [3.104.0] - 2026-12-28
 
 ### Added — 3 GHSA exact-version malware IOC rules (755 → 758 rules)
