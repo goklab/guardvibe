@@ -1,11 +1,14 @@
 {
   "name": "GuardVibe",
-  "version": "3.105.0",
+  "version": "3.105.1",
   "description": "Security MCP for vibe coding. 762 rules, 39 tools for Next.js, Supabase, Clerk, Stripe, Prisma, tRPC, Hono, GraphQL, Convex, Turso, Uploadthing, AI SDK, and the full AI-generated stack.",
   "mcpServers": {
     "guardvibe": {
       "command": "npx",
-      "args": ["-y", "guardvibe"]
+      "args": [
+        "-y",
+        "guardvibe"
+      ]
     }
   },
   "contextFileName": "GEMINI.md"
