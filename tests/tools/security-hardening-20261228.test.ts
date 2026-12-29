@@ -76,21 +76,41 @@ describe("Security hardening regressions (2026-12-28)", () => {
       { ruleId: "VG001", filePattern: "**a**a**a**a**a**a**a**a**a**a**a**a**b" },
       { ruleId: "VG002", filePattern: "*a*a*a*a*a*a*a*a*a*a*a*a*b" },
     ];
+    const matchEntry = [{ ruleId: "VG004", filePattern: "**/aaaa/*.ts" }];
+    const shortPath = "src/" + "a/".repeat(250) + "aaaa/file.ts";
     const longPath = "src/" + "a/".repeat(995) + "aaaa/file.ts";
     assert.ok(longPath.length >= 2000, `path length ${longPath.length}`);
-    const run = (): number =>
-      measureMs(() => {
-        assert.equal(isIgnored(evilEntries, "VG001", longPath), false);
-        assert.equal(isIgnored(evilEntries, "VG002", longPath), false);
-        assert.equal(isIgnored([{ ruleId: "VG004", filePattern: "**/aaaa/*.ts" }], "VG004", longPath), true);
-      });
-    // Warm up so JIT compilation is not counted, then take the fastest of a few
-    // runs so unrelated parallel load on the runner does not fail a linear matcher.
-    run();
-    let best = Infinity;
-    for (let k = 0; k < 5; k++) best = Math.min(best, run());
-    assert.ok(best < 10, `matchGlob took ${best.toFixed(2)}ms on a ${longPath.length}-char path`);
 
+    const bestOf = (targetPath: string): number => {
+      const run = (): number =>
+        measureMs(() => {
+          assert.equal(isIgnored(evilEntries, "VG001", targetPath), false);
+          assert.equal(isIgnored(evilEntries, "VG002", targetPath), false);
+          assert.equal(isIgnored(matchEntry, "VG004", targetPath), true);
+        });
+      // Warm up so JIT compilation is not counted, then take the fastest of 5
+      // runs so transient runner load does not fail a linear matcher.
+      run();
+      let best = Infinity;
+      for (let k = 0; k < 5; k++) best = Math.min(best, run());
+      return best;
+    };
+
+    const bestShort = bestOf(shortPath);
+    const bestLong = bestOf(longPath);
+    // V8 precise coverage (c8) adds ~10x overhead to tight character loops;
+    // linear takes ~0.7ms plain / ~8-17ms under c8, while quadratic takes ~800ms plain / >8000ms under c8.
+    const budgetMs = process.env.NODE_V8_COVERAGE ? 100 : 20;
+    assert.ok(
+      bestLong < budgetMs,
+      `matchGlob took ${bestLong.toFixed(2)}ms on a ${longPath.length}-char path (limit ${budgetMs}ms)`,
+    );
+    // 4x longer input (~2006 vs ~516 chars): linear scales ~4x, quadratic scales ~15x.
+    const scalingRatio = bestLong / Math.max(bestShort, 0.05);
+    assert.ok(
+      scalingRatio < 9,
+      `matchGlob scaling ratio ${scalingRatio.toFixed(2)}x (${bestShort.toFixed(2)}ms -> ${bestLong.toFixed(2)}ms) suggests super-linear complexity`,
+    );
   });
 
   it("safe-path.ts rejects multi-level non-existent paths under an escaping symlink", () => {
