@@ -12,6 +12,7 @@
  * Exit code 0 = safe to ship; non-zero = do not ship.
  */
 import { spawnSync } from "node:child_process";
+import { runSecurityAlertsCheck } from "./security-alerts.mjs";
 
 const steps = [
   { name: "build", cmd: "npm run build" },
@@ -80,42 +81,27 @@ if (!failed) {
   }
 }
 
-// Informational Security tab check (CodeQL + Dependabot high/critical).
-// Never fails the local gate on 403 or missing gh CLI; prints manual reminder instead.
+// Informational Security tab check (shared classification with publish.yml security-gate).
+// Never fails `npm run gate` when no GitHub token is present; run `npm run pre-release-check`
+// (mandatory, fail-closed) before tagging or releasing.
 if (!failed) {
   process.stdout.write("▶ security alerts (informational) … ");
   try {
-    const checkEndpoint = (endpoint) =>
-      spawnSync("gh", ["api", endpoint], {
-        cwd: process.cwd(),
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-
-    const codeql = checkEndpoint("repos/goklab/guardvibe/code-scanning/alerts?state=open&per_page=100");
-    const dependabot = checkEndpoint("repos/goklab/guardvibe/dependabot/alerts?state=open&severity=high,critical&per_page=100");
-
-    if (codeql.error || dependabot.error || codeql.status !== 0 || dependabot.status !== 0) {
-      console.log("⚠️  (manual: check Security tab)");
-      results.push(["security-alerts", true, "manual: check Security tab (API returned 403/unavailable for local token)"]);
+    const check = runSecurityAlertsCheck({ repo: "goklab/guardvibe" });
+    const skippedNote = check.codeScanning.skipped.length > 0
+      ? `, ${check.codeScanning.skipped.length} skipped`
+      : "";
+    const summary = `CodeQL blocking: ${check.codeScanning.blocking.length}${skippedNote}; Dependabot high/critical: ${check.dependabot.blocking.length}`;
+    if (!check.ok) {
+      console.log(`⚠️  (${summary} — run npm run pre-release-check)`);
+      results.push(["security-alerts", true, `${summary} — resolve before tagging/releasing`]);
     } else {
-      const cqAlerts = JSON.parse(codeql.stdout || "[]").filter((a) => {
-        const s = String(a?.rule?.security_severity_level ?? "").toLowerCase();
-        return s === "high" || s === "critical";
-      });
-      const depAlerts = JSON.parse(dependabot.stdout || "[]");
-      const summary = `CodeQL high/critical: ${cqAlerts.length}, Dependabot high/critical: ${depAlerts.length}`;
-      if (cqAlerts.length > 0 || depAlerts.length > 0) {
-        console.log(`⚠️  (${summary} — manual: check Security tab)`);
-        results.push(["security-alerts", true, `${summary} — resolve before tagging/releasing`]);
-      } else {
-        console.log(`✅ (${summary})`);
-        results.push(["security-alerts", true, ""]);
-      }
+      console.log(`✅ (${summary})`);
+      results.push(["security-alerts", true, ""]);
     }
   } catch {
-    console.log("⚠️  (manual: check Security tab)");
-    results.push(["security-alerts", true, "manual: check Security tab"]);
+    console.log("⚠️  (unavailable locally — run npm run pre-release-check before releasing)");
+    results.push(["security-alerts", true, "unavailable locally (no token / API error) — run npm run pre-release-check before releasing"]);
   }
 }
 
