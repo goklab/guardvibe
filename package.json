@@ -36,7 +36,8 @@
     "test": "node --import tsx --test tests/**/*.test.ts",
     "test:coverage": "c8 --reporter=lcov --reporter=text node --import tsx --test tests/**/*.test.ts && node -e \"require('fs').rmSync('coverage/tmp',{recursive:true,force:true})\"",
     "gate": "node scripts/release-gate.mjs",
-    "intel": "node scripts/intel-check.mjs"
+    "intel": "node scripts/intel-check.mjs",
+    "pre-release-check": "node scripts/security-alerts.mjs"
   },
   "keywords": [
     "mcp",

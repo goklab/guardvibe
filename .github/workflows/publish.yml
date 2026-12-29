@@ -88,91 +88,19 @@ jobs:
     permissions:
       contents: read
       security-events: read
+      vulnerability-alerts: read
     steps:
-      - name: Block publish on open CodeQL high/critical alerts outside tests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Block publish on open CodeQL or Dependabot high/critical alerts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          TMP_OUT=$(mktemp)
-          TMP_ERR=$(mktemp)
-          if ! gh api --paginate --slurp "repos/${REPO}/code-scanning/alerts?state=open&per_page=100" > "$TMP_OUT" 2> "$TMP_ERR"; then
-            echo "Failed to query code scanning alerts API:" >&2
-            cat "$TMP_ERR" >&2
-            exit 1
-          fi
-          node -e '
-            const fs = require("fs");
-            const raw = fs.readFileSync(process.argv[1], "utf8").trim();
-            const alerts = raw ? JSON.parse(raw).flat() : [];
-            const describe = (a) =>
-              `#${a.number} [${a.tool?.name ?? "unknown tool"}] [${a.rule?.security_severity_level ?? a.rule?.severity ?? "unknown"}] ${a.rule?.id} (${a.most_recent_instance?.location?.path ?? "no file"})`;
-            const blocking = [];
-            const skipped = [];
-            for (const a of alerts) {
-              const tool = String(a?.tool?.name ?? "");
-              const sec = String(a?.rule?.security_severity_level ?? "").toLowerCase();
-              const severe = sec === "high" || sec === "critical";
-              const path = String(a?.most_recent_instance?.location?.path ?? "");
-              if (tool !== "CodeQL") {
-                // Only Scorecard findings are informational; any other non-CodeQL tool fails closed when high/critical.
-                if (tool === "Scorecard" || !severe) skipped.push([a, tool === "Scorecard" ? "Scorecard (informational)" : "not high/critical"]);
-                else blocking.push(a);
-                continue;
-              }
-              if (!severe) { skipped.push([a, "CodeQL not high/critical"]); continue; }
-              if (path.startsWith("tests/")) { skipped.push([a, "CodeQL in tests/"]); continue; }
-              blocking.push(a);
-            }
-            console.log(`Open code scanning alerts: ${alerts.length} total, ${blocking.length} blocking, ${skipped.length} skipped.`);
-            if (skipped.length > 0) {
-              console.log("Skipped (not blocking):");
-              for (const [a, why] of skipped) console.log(`  ${describe(a)} - ${why}`);
-            }
-            if (blocking.length > 0) {
-              for (const a of blocking.slice(0, 20)) console.error(`  ${describe(a)}`);
-              console.error("Publish blocked: resolve open CodeQL high/critical alerts in non-test files before releasing.");
-              process.exit(1);
-            }
-            console.log("Security gate: no blocking CodeQL high/critical alerts.");
-          ' "$TMP_OUT"
-
-      - name: Block publish on open Dependabot high/critical alerts (or require manual checklist)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          RELEASE_BODY: ${{ github.event.release.body }}
-        run: |
-          set -euo pipefail
-          TMP_OUT=$(mktemp)
-          TMP_ERR=$(mktemp)
-          if gh api --paginate --slurp "repos/${REPO}/dependabot/alerts?state=open&severity=high,critical&per_page=100" > "$TMP_OUT" 2> "$TMP_ERR"; then
-            node -e '
-              const fs = require("fs");
-              const raw = fs.readFileSync(process.argv[1], "utf8").trim();
-              const alerts = raw ? JSON.parse(raw).flat() : [];
-              console.log(`Open Dependabot high/critical alerts: ${alerts.length}`);
-              if (alerts.length > 0) {
-                for (const a of alerts.slice(0, 20)) {
-                  console.error(`  #${a.number} [${a.security_advisory?.severity}] ${a.dependency?.package?.name ?? "unknown"}`);
-                }
-                console.error("Publish blocked: resolve open Dependabot high/critical alerts before releasing.");
-                process.exit(1);
-              }
-            ' "$TMP_OUT"
-          else
-            echo "Dependabot alerts API unreadable with GITHUB_TOKEN (expected when vulnerability-alerts permission is unavailable):" >&2
-            cat "$TMP_ERR" >&2
-            if printf '%s' "$RELEASE_BODY" | grep -Eiq -- '- \[x\] Dependabot high/critical alerts reviewed'; then
-              echo "Manual checklist confirmed in release body: - [x] Dependabot high/critical alerts reviewed"
-            else
-              echo "Publish blocked: Dependabot alerts API could not be read automatically." >&2
-              echo "Review open Dependabot alerts in the Security tab and add this checked line to the release body:" >&2
-              echo "  - [x] Dependabot high/critical alerts reviewed" >&2
-              exit 1
-            fi
-          fi
+        run: node scripts/security-alerts.mjs --repo "$REPO"
 
   publish:
     needs: [verify, security-gate]
