@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.105.1] - 2026-12-29
+
+- Publishes the v3.105.0 rule additions (VG1408–VG1411: `node-forge` certificate tampering and `forge.http` host check, `vnu-jar` checker service RCE, and exact-version malware IOCs for `@id-verne/bb-browser` and `@mnemon-dev/mneko`) after v3.105.0 stopped in `security-gate` before npm publish.
+- Updated `.github/workflows/publish.yml` `security-gate` to read Dependabot alerts natively with `vulnerability-alerts: read` (fail-closed, no manual release-body checklist fallback) and added shared `scripts/security-alerts.mjs` (`npm run pre-release-check`).
+- Hardened the `matchGlob` regression test to account for V8 coverage overhead and assert linear scaling ratio.
+
 ## [3.105.0] - 2026-12-29
 
 ### Added — 4 rules from daily intel (758 → 762 rules)
