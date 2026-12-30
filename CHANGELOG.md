@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Changed-file scans stay inside the repository** — `scan_changed_files` and the CLI `diff` command no longer follow changed files or symlinks that resolve outside the repository root.
+
+
 ## [3.106.0] - 2026-12-30
 
 ### Added — 5 rules from daily intel (762 → 767 rules)
