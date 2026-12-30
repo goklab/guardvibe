@@ -98,7 +98,7 @@ async function refreshMcpRoots(): Promise<void> {
 const server = new McpServer({
   name: "guardvibe",
   version: pkg.version,
-  description: `Deterministic security MCP with ${builtinRules.length} rules and 39 tools. Use secure_prompt before generating code, scan_file after edits, and full_audit for a PASS/FAIL/WARN verdict. Runs locally; optional deep_scan needs an LLM API key.`,
+  description: `Deterministic security MCP with ${builtinRules.length} rules and 39 tools. Use secure_prompt before generating code, scan_file after edits, and full_audit for a PASS/FAIL/WARN verdict. Runs locally, with network requests for npm update checks and OSV and package lookups; optional deep_scan sends code to an LLM provider only if an API key is set.`,
 });
 
 // Tool 1: Analyze code for security vulnerabilities

@@ -34,7 +34,7 @@ When reporting, it helps to include a description of the issue, steps to reprodu
 
 ## Threat Model and Advisories
 
-GuardVibe is a security scanner that runs locally as a CLI and MCP server. It analyzes code on the user's own machine and is not a hosted or network-facing service.
+GuardVibe is a security scanner that runs locally as a CLI and MCP server. It analyzes code on the user's own machine and is not a hosted or network-facing service. It makes outbound requests for an npm update check and for OSV and package-registry lookups; the optional deep scan sends code to an LLM provider only when the user configures an API key. See the [security model](docs/configuration.md#security-model).
 
 - Low- and medium-risk local issues that fall within this local threat model, such as crafted input that slows down a local scan process, may be fixed and documented in the regular release notes without publishing a GitHub Security Advisory or requesting a CVE.
 - The decision to publish a Security Advisory or to request a CVE ID rests entirely with the maintainers' discretion.

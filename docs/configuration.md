@@ -134,9 +134,10 @@ If a rule triggers on safe code:
 GuardVibe is designed for use on sensitive and proprietary codebases:
 
 - **Local execution.** Scanning happens on your machine, and your code is not uploaded. The network calls GuardVibe makes are listed below.
-- **No accounts, no API keys, no telemetry.** There is no signup, no cloud dashboard, and no usage tracking of any kind.
+- **No accounts, no telemetry.** There is no signup, no cloud dashboard, and no usage tracking. Standard scans need no API key; only the optional deep scan uses one.
 - **Network calls.**
   - `scan_dependencies` and `check_dependencies`, and `full_audit` (which includes a dependency scan), query the [OSV API](https://osv.dev/) for known CVEs. They send dependency package names, versions, and ecosystem, not your source code.
+  - `check_package_health` queries the npm registry and the npm downloads API for a package name.
   - `scan_hallucinated_packages` / `slopscan` query the npm registry for package names found in your imports by default; pass `online: false` or `--offline` to skip this.
   - A version update check requests `https://registry.npmjs.org/guardvibe/latest` at most once a day and sends no project data. Disable it with `GUARDVIBE_NO_UPDATE_CHECK=1`.
   - The optional `deep_scan` sends the code you pass to it to Anthropic or OpenAI, and only if you set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Without a key it makes no request.
