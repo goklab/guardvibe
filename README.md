@@ -158,6 +158,7 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |
 | [Security policy](https://github.com/goklab/guardvibe/blob/main/SECURITY.md) | How to report vulnerabilities |
+| [Vibe coding security guide](https://www.guardvibe.dev/vibe-coding-security) | Risks mapped to OWASP, a stage-by-stage checklist and how tools compare, plus a [printable checklist](https://www.guardvibe.dev/vibe-coding-security-checklist) |
 
 ## Security
 
