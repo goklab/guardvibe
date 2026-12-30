@@ -1,4 +1,4 @@
-# GuardVibe
+# GuardVibe: Vibe Coding Security Scanner and MCP Server
 
 <p align="center">
   <a href="https://www.npmjs.com/package/guardvibe"><img src="https://img.shields.io/npm/v/guardvibe" alt="npm version"></a>
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <b>Deterministic security MCP for vibe coding.</b><br>
+  <b>Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex.</b><br>
   767 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded. Network use is limited to public CVE/advisory and package-registry lookups, plus the optional deep scan, which sends code to an LLM provider only if you configure an API key.
 </p>
 
