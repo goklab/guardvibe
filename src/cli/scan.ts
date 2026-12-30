@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from "fs
 import { resolve, extname, basename, join, dirname } from "path";
 import { parseArgs, shouldFail, validateFormat, getOutputPath, getStringFlag } from "./args.js";
 import { securityBanner } from "../utils/banner.js";
+import { resolveContainedFile } from "../utils/safe-path.js";
 import type { SarifFinding } from "../tools/export-sarif.js";
 
 function safeWriteOutput(outputFile: string, result: string): void {
@@ -126,7 +127,10 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
   let preExistingHidden = 0;
 
   for (const relPath of changedFiles) {
-    const fullPath = resolve(root, relPath);
+    // Never follow a changed symlink that resolves outside the repository.
+    const contained = resolveContainedFile(root, relPath);
+    if (!contained.ok || !contained.path) continue;
+    const fullPath = contained.path;
     if (!existsSync(fullPath)) continue;
 
     const ext = extname(relPath).toLowerCase();

@@ -52,7 +52,7 @@ import { analyzeAuthCoverage, findMiddlewareFile, formatAuthCoverage } from "./t
 import { buildDeepScanPrompt, parseDeepScanResult, formatDeepScanFindings, callLLM } from "./tools/deep-scan.js";
 import { runFullAudit, formatAuditResult } from "./tools/full-audit.js";
 import { generateRemediationPlan, formatRemediationPlan } from "./tools/remediation-plan.js";
-import { resolveSafePath, setAllowedRoots, rootsFromFileUris } from "./utils/safe-path.js";
+import { resolveSafePath, resolveContainedFile, setAllowedRoots, rootsFromFileUris } from "./utils/safe-path.js";
 import { walkJsFiles } from "./utils/safe-walk.js";
 import { BUILTIN_TOOL_NAME_SET } from "./server/builtin-tools.js";
 import { TOOL_ANNOTATIONS } from "./server/tool-annotations.js";
@@ -817,7 +817,7 @@ server.tool(
   async ({ path: repoPath, base, format, diff_aware }) => {
     const { execFileSync } = await import("child_process");
     const { readFileSync, existsSync } = await import("fs");
-    const { resolve, extname, basename } = await import("path");
+    const { extname, basename } = await import("path");
     const { EXTENSION_MAP, CONFIG_FILE_MAP } = await import("./utils/constants.js");
     const { getAddedLinesForDiff, filterToAddedLines, resolveGitBase } = await import("./tools/diff-aware.js");
 
@@ -855,7 +855,10 @@ server.tool(
     let preExistingHidden = 0;
 
     for (const relPath of changedFiles) {
-      const fullPath = resolve(root, relPath);
+      // git lists symlinks by name; never follow one that resolves outside the repo.
+      const contained = resolveContainedFile(root, relPath);
+      if (!contained.ok || !contained.path) continue;
+      const fullPath = contained.path;
       if (!existsSync(fullPath)) continue;
 
       const ext = extname(relPath).toLowerCase();
