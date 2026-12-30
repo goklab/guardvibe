@@ -119,6 +119,38 @@ export function mcpPathError(inputPath: string): string | null {
   return result.ok ? null : (result.error ?? "Path is outside the allowed project roots.");
 }
 
+/**
+ * Resolve a repository-relative path (for example one listed by `git diff`)
+ * and require its real location to stay inside `root`. Returns the canonical
+ * path so the subsequent read does not follow a symlink that was swapped in
+ * after the check. Escaping symlinks, `..` segments, absolute paths, drive
+ * letters and null bytes are rejected.
+ */
+export function resolveContainedFile(root: string, relPath: string): SafePathResult {
+  if (typeof relPath !== "string" || relPath === "") {
+    return { ok: false, error: "Path is required." };
+  }
+  if (relPath.includes("\0") || root.includes("\0")) {
+    return { ok: false, error: "Path contains invalid characters." };
+  }
+  // Backslash is a separator only on Windows; on POSIX it is a valid filename character.
+  const normalized = process.platform === "win32" ? relPath.replace(/\\/g, "/") : relPath;
+  if (isAbsolute(normalized) || /^[A-Za-z]:/.test(normalized)) {
+    return { ok: false, error: "Path is outside the allowed project roots." };
+  }
+  const realRoot = realpathOrResolve(root);
+  let real: string;
+  try {
+    real = realpathSync(resolve(realRoot, normalized));
+  } catch {
+    return { ok: false, error: "File not found." };
+  }
+  if (!isPathInside(real, realRoot)) {
+    return { ok: false, error: "Path is outside the allowed project roots." };
+  }
+  return { ok: true, path: real };
+}
+
 export function constrainMcpPath(inputPath: string): string {
   const result = resolveSafePath(inputPath);
   if (!result.ok || !result.path) {
