@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.106.0] - 2026-12-30
+
+### Added — 5 rules from daily intel (762 → 767 rules)
+
+- **VG1412 — bun** (`CVE-2026-111497` / `GHSA-663w-cv8g-jj2p`, high). Bundled Brotli decoder out-of-bounds write; the underlying Brotli flaw is in CISA KEV. Flags 1.0.21 through 1.4.3, fixed in 1.4.4. 14 tests.
+- **VG1413 — code-server** (`CVE-2026-111497` / `GHSA-gcvg-jpfh-4xm8`, high). Unauthenticated Brotli-compressed request bodies reach the Node.js decoder. Flags releases below 4.141.1. 14 tests.
+- **VG1414 — @coder/xum, mux** (`CVE-2026-111497` / `GHSA-jc59-wq3q-r794`, high). Request bodies and upstream responses reach the Node.js Brotli decoder. Flags releases below 0.32.0. 17 tests.
+- **VG1415 — Cube database drivers and @cubejs-backend/shared** (`CVE-2026-161194` / `GHSA-hfjj-rfm5-6x53`, high). SQL injection that may bypass row-level security. Fixed in 1.4.4, 1.6.70 and 1.7.12 on their respective lines. 34 tests.
+- **VG1416 — tar** (`CVE-2026-162092` / `GHSA-q6pp-gp3x-fc7h`, `CVE-2026-162048` / `GHSA-qxp6-2fh7-hvwj`, high). Residual window after VG1349, 8.0.2 through 8.1.4: memory disclosure through ReadEntry and process exit on interrupted gzip extraction. Fixed in 8.1.5. 13 tests.
+
+CVE version-pin rule count 382 → 387.
+
+### Fixed
+
+- Updated the development dependency minimatch from 11.0.22 to 11.0.31 (GHSA-p9q2-3w37-w9wr).
+
 ## [3.105.1] - 2026-12-29
 
 - Publishes the v3.105.0 rule additions (VG1408–VG1411: `node-forge` certificate tampering and `forge.http` host check, `vnu-jar` checker service RCE, and exact-version malware IOCs for `@id-verne/bb-browser` and `@mnemon-dev/mneko`) after v3.105.0 stopped in `security-gate` before npm publish.
