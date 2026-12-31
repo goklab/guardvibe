@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.107.0] - 2026-12-31
+
+### Added — 5 rules from daily intel (767 → 772 rules)
+
+- **VG1417 — vite-plus** (`CVE-2026-162118` / `GHSA-wjh6-3hx9-jchm`, `CVE-2026-162142` / `GHSA-ff83-cvp9-h5h3`, `CVE-2026-162119` / `GHSA-w3fr-4c3g-xhw3`, `CVE-2026-162180` / `GHSA-9hp4-wvx6-pwcw`, `CVE-2026-162169` / `GHSA-h9gv-f842-2hfx`, high). Repository-controlled code execution through package metadata, package manager downloads and shell completion. Residual window after VG1383, 1.5.1 through 1.11.1; all five fixed in 1.12.0. 13 tests.
+- **VG1418 — ws** (`CVE-2026-162250` / `GHSA-8862-65x6-997w`, `CVE-2026-162251` / `GHSA-25qv-j4h4-x525`, `CVE-2026-162252` / `GHSA-w7p6-25gg-jppr`, `CVE-2026-162253` / `GHSA-rx28-c24h-x234`, high). Denial of service through WebSocket decompression, frame parsing and retained buffers. Residual windows 5.2.8 through 5.2.9, 6.2.7 through 6.2.8, 7.5.14 through 7.5.15 and 8.23.0 through 8.23.3. Fixed in 5.2.10, 6.2.9, 7.5.16 and 8.23.4. 25 tests.
+- **VG1419 — js-yaml** (`CVE-2026-162278` / `GHSA-2xrw-5p2q-h55j`, high). Resource exhaustion when aliases repeat inside sequence mapping keys. Residual versions 3.15.2 and 4.3.2. Fixed in 3.15.3 and 4.3.3. 15 tests.
+- **VG1420 — html-minifier, html-minifier-next, html-minifier-terser** (`CVE-2026-162103` / `GHSA-fqqw-8w82-9whr`, `CVE-2026-162110` / `GHSA-8hjf-fpv2-qp3w`, high). Template injection and quadratic processing. Covers the windows left by VG1354. html-minifier is fixed in 5.6.4; the other two packages have no listed fix and users should migrate to html-minifier 5.6.4 or later. 37 tests.
+- **VG1421 — @senpi/runtime** (`GHSA-986p-r333-92hr`, critical). Exact-version malware IOC for 16 listed releases across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 34 tests.
+
+CVE version-pin rule count 387 → 391.
+
 ### Fixed
 
 - **Changed-file scans stay inside the repository** — `scan_changed_files` and the CLI `diff` command no longer follow changed files or symlinks that resolve outside the repository root.
-
+- Updated the development dependency glob from 14.0.9 to 15.0.14 or later on 15.x (GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3).
 
 ## [3.106.0] - 2026-12-30
 

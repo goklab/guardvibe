@@ -1,8 +1,8 @@
 {
   "name": "guardvibe",
-  "version": "3.106.0",
+  "version": "3.107.0",
   "mcpName": "io.github.goklab/guardvibe",
-  "description": "Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex. 767 rules, 39 tools, CLI and doctor. 387 CVE rules refreshed daily from GHSA, OSV and CISA KEV. Runs locally.",
+  "description": "Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex. 772 rules, 39 tools, CLI and doctor. 391 CVE rules refreshed daily from GHSA, OSV and CISA KEV. Runs locally.",
   "type": "module",
   "bin": {
     "guardvibe": "build/cli.js",
@@ -80,7 +80,7 @@
     "@hono/node-server": "^1.19.15 || ^2.0.11",
     "body-parser": "^2.4.0",
     "brace-expansion": "^5.0.8",
-    "glob": "^14.0.2",
+    "glob": "^15.0.14",
     "minimatch": "^11.0.1"
   },
   "devDependencies": {

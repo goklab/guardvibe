@@ -357,4 +357,19 @@ export const supplyChainRules: SecurityRule[] = [
       '// package.json — remove or pin away from the compromised 1.0.0-win32-x64 release\n// Regenerate package-lock.json / pnpm-lock.yaml / yarn.lock and rotate host secrets',
     compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
   },
+  {
+    id: "VG1421",
+    name: "@senpi/runtime Malicious npm Package (GHSA-986p-r333-92hr)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory classifies the listed exact versions of the @senpi/runtime package as malicious code. This rule targets exact matches for versions 3.0.510, 3.0.516, 3.0.520, 3.0.521, 3.0.523, 3.0.525, 3.0.526, 3.0.527, 3.0.528, 3.0.530, 3.0.532, 3.0.536, 3.0.537, 3.0.538, 3.0.539, and 3.0.540 in package.json, package-lock.json, pnpm-lock.yaml, and yarn.lock files. The presence of these specific versions indicates a compromised dependency within the software supply chain. Any host that installed or executed one of these releases should be treated as compromised. This rule references GHSA-986p-r333-92hr. Source: https://github.com/advisories/GHSA-986p-r333-92hr. This rule matches only the exact package name and the exact listed malicious versions (3.0.510, 3.0.516, 3.0.520, 3.0.521, 3.0.523, 3.0.525, 3.0.526, 3.0.527, 3.0.528, 3.0.530, 3.0.532, 3.0.536, 3.0.537, 3.0.538, 3.0.539, 3.0.540) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["']@senpi\/runtime["']\s*:\s*["'](?:=\s*)?(?:3\.0\.510|3\.0\.516|3\.0\.520|3\.0\.521|3\.0\.523|3\.0\.525|3\.0\.526|3\.0\.527|3\.0\.528|3\.0\.530|3\.0\.532|3\.0\.536|3\.0\.537|3\.0\.538|3\.0\.539|3\.0\.540)["']|(?:node_modules\/|["'])@senpi\/runtime["']\s*:\s*\{\s*"version"\s*:\s*"(?:3\.0\.510|3\.0\.516|3\.0\.520|3\.0\.521|3\.0\.523|3\.0\.525|3\.0\.526|3\.0\.527|3\.0\.528|3\.0\.530|3\.0\.532|3\.0\.536|3\.0\.537|3\.0\.538|3\.0\.539|3\.0\.540)"|(?:^|[\s'"/])@senpi\/runtime@(?:3\.0\.510|3\.0\.516|3\.0\.520|3\.0\.521|3\.0\.523|3\.0\.525|3\.0\.526|3\.0\.527|3\.0\.528|3\.0\.530|3\.0\.532|3\.0\.536|3\.0\.537|3\.0\.538|3\.0\.539|3\.0\.540)(?![0-9.])|["']?@senpi\/runtime["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:3\.0\.510|3\.0\.516|3\.0\.520|3\.0\.521|3\.0\.523|3\.0\.525|3\.0\.526|3\.0\.527|3\.0\.528|3\.0\.530|3\.0\.532|3\.0\.536|3\.0\.537|3\.0\.538|3\.0\.539|3\.0\.540)["']?(?![0-9.])|["']?@senpi\/runtime@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:3\.0\.510|3\.0\.516|3\.0\.520|3\.0\.521|3\.0\.523|3\.0\.525|3\.0\.526|3\.0\.527|3\.0\.528|3\.0\.530|3\.0\.532|3\.0\.536|3\.0\.537|3\.0\.538|3\.0\.539|3\.0\.540)"?(?![0-9.]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove the affected @senpi/runtime release from dependencies and lockfiles immediately and rotate credentials and keys accessible from any host or CI runner where it was installed (see GHSA-986p-r333-92hr).",
+    fixCode:
+      "// package.json\n// Remove the affected @senpi/runtime release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
 ];
