@@ -372,4 +372,79 @@ export const supplyChainRules: SecurityRule[] = [
       "// package.json\n// Remove the affected @senpi/runtime release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
     compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
   },
+  {
+    id: "VG1422",
+    name: "@dforge-core/dforge-mcp Malicious npm Package (GHSA-9jm3-mgww-9x75)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-9jm3-mgww-9x75, published on 2026-12-07, classifies version 0.2.21 of the npm package @dforge-core/dforge-mcp as malicious. The advisory states that other versions are not affected and the maintainer subsequently published the clean version 0.2.22. Any host where this affected release was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-9jm3-mgww-9x75. This rule matches only the exact package name and the exact listed malicious versions (0.2.21) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])@dforge-core\/dforge-mcp["']\s*:\s*["'](?:=\s*)?(?:0\.2\.21)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])@dforge-core\/dforge-mcp["']\s*:\s*\{\s*"version"\s*:\s*"(?:0\.2\.21)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])@dforge-core\/dforge-mcp@(?:0\.2\.21)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@dforge-core\/dforge-mcp["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:0\.2\.21)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@dforge-core\/dforge-mcp@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:0\.2\.21)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Immediately remove @dforge-core/dforge-mcp version 0.2.21 from your project and any lockfiles. Upgrade to the maintainer's clean version 0.2.22 or a later known-safe release. Rotate all secrets, tokens, and credentials that were present on any system where the affected release was installed or executed. See GHSA-9jm3-mgww-9x75.",
+    fixCode:
+      "// package.json\n// Remove the affected @dforge-core/dforge-mcp release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1423",
+    name: "gadgethumans-mcp Malicious npm Package (GHSA-pmrm-7769-wf49)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-pmrm-7769-wf49, published on 2026-12-09, classifies the npm package versions 1.0.11 and 1.0.15 of gadgethumans-mcp as malicious. Any host where an affected release was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-pmrm-7769-wf49. This rule matches only the exact package name and the exact listed malicious versions (1.0.11, 1.0.15) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])gadgethumans-mcp["']\s*:\s*["'](?:=\s*)?(?:1\.0\.11|1\.0\.15)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])gadgethumans-mcp["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.11|1\.0\.15)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])gadgethumans-mcp@(?:1\.0\.11|1\.0\.15)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])gadgethumans-mcp["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.11|1\.0\.15)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])gadgethumans-mcp@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.11|1\.0\.15)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove gadgethumans-mcp versions 1.0.11 and 1.0.15 from your package manifest and lockfile immediately. Check installed copies with npm ls gadgethumans-mcp. Rotate credentials on all systems where the affected releases were present. See GHSA-pmrm-7769-wf49.",
+    fixCode:
+      "// package.json\n// Remove the affected gadgethumans-mcp release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1424",
+    name: "@ironwallet/mcp-server Malicious npm Package (GHSA-mx29-vmmg-mmhj)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-mx29-vmmg-mmhj, published on 2026-12-30, classifies versions 1.3.1 and 1.3.2 of the npm package @ironwallet/mcp-server as malicious. Any host where an affected release was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-mx29-vmmg-mmhj. This rule matches only the exact package name and the exact listed malicious versions (1.3.1, 1.3.2) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])@ironwallet\/mcp-server["']\s*:\s*["'](?:=\s*)?(?:1\.3\.1|1\.3\.2)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])@ironwallet\/mcp-server["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.3\.1|1\.3\.2)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])@ironwallet\/mcp-server@(?:1\.3\.1|1\.3\.2)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@ironwallet\/mcp-server["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.3\.1|1\.3\.2)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@ironwallet\/mcp-server@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.3\.1|1\.3\.2)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @ironwallet/mcp-server versions 1.3.1 and 1.3.2 from all package manifests, lockfiles, and deployed environments. Inspect the project for other copies of the affected releases and install only versions not listed in the advisory. Rotate all credentials, keys, and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-mx29-vmmg-mmhj.",
+    fixCode:
+      "// package.json\n// Remove the affected @ironwallet/mcp-server release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1425",
+    name: "sanka-baileyss Malicious npm Package (GHSA-chh9-97qr-vcxr)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-chh9-97qr-vcxr, published on 2026-12-02, classifies thirty-one exact versions of the npm package sanka-baileyss as malicious. Any host where an affected version was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-chh9-97qr-vcxr. This rule matches only the exact package name and the exact listed malicious versions (1.8.4, 2.4.4, 2.4.5, 2.4.6, 2.4.7, 2.4.8, 2.4.9, 2.5.0, 2.5.1, 2.5.2, 2.5.3, 2.5.4, 2.5.5, 2.5.6, 2.5.7, 2.6.2, 2.6.3, 2.6.4, 2.6.5, 2.6.6, 2.6.7, 2.6.8, 2.6.9, 2.7.0, 2.7.1, 2.7.2, 2.7.3, 2.7.4, 2.7.5, 2.7.6, 2.7.7) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])sanka-baileyss["']\s*:\s*["'](?:=\s*)?(?:1\.8\.4|2\.4\.4|2\.4\.5|2\.4\.6|2\.4\.7|2\.4\.8|2\.4\.9|2\.5\.0|2\.5\.1|2\.5\.2|2\.5\.3|2\.5\.4|2\.5\.5|2\.5\.6|2\.5\.7|2\.6\.2|2\.6\.3|2\.6\.4|2\.6\.5|2\.6\.6|2\.6\.7|2\.6\.8|2\.6\.9|2\.7\.0|2\.7\.1|2\.7\.2|2\.7\.3|2\.7\.4|2\.7\.5|2\.7\.6|2\.7\.7)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])sanka-baileyss["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.8\.4|2\.4\.4|2\.4\.5|2\.4\.6|2\.4\.7|2\.4\.8|2\.4\.9|2\.5\.0|2\.5\.1|2\.5\.2|2\.5\.3|2\.5\.4|2\.5\.5|2\.5\.6|2\.5\.7|2\.6\.2|2\.6\.3|2\.6\.4|2\.6\.5|2\.6\.6|2\.6\.7|2\.6\.8|2\.6\.9|2\.7\.0|2\.7\.1|2\.7\.2|2\.7\.3|2\.7\.4|2\.7\.5|2\.7\.6|2\.7\.7)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])sanka-baileyss@(?:1\.8\.4|2\.4\.4|2\.4\.5|2\.4\.6|2\.4\.7|2\.4\.8|2\.4\.9|2\.5\.0|2\.5\.1|2\.5\.2|2\.5\.3|2\.5\.4|2\.5\.5|2\.5\.6|2\.5\.7|2\.6\.2|2\.6\.3|2\.6\.4|2\.6\.5|2\.6\.6|2\.6\.7|2\.6\.8|2\.6\.9|2\.7\.0|2\.7\.1|2\.7\.2|2\.7\.3|2\.7\.4|2\.7\.5|2\.7\.6|2\.7\.7)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])sanka-baileyss["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.8\.4|2\.4\.4|2\.4\.5|2\.4\.6|2\.4\.7|2\.4\.8|2\.4\.9|2\.5\.0|2\.5\.1|2\.5\.2|2\.5\.3|2\.5\.4|2\.5\.5|2\.5\.6|2\.5\.7|2\.6\.2|2\.6\.3|2\.6\.4|2\.6\.5|2\.6\.6|2\.6\.7|2\.6\.8|2\.6\.9|2\.7\.0|2\.7\.1|2\.7\.2|2\.7\.3|2\.7\.4|2\.7\.5|2\.7\.6|2\.7\.7)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])sanka-baileyss@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.8\.4|2\.4\.4|2\.4\.5|2\.4\.6|2\.4\.7|2\.4\.8|2\.4\.9|2\.5\.0|2\.5\.1|2\.5\.2|2\.5\.3|2\.5\.4|2\.5\.5|2\.5\.6|2\.5\.7|2\.6\.2|2\.6\.3|2\.6\.4|2\.6\.5|2\.6\.6|2\.6\.7|2\.6\.8|2\.6\.9|2\.7\.0|2\.7\.1|2\.7\.2|2\.7\.3|2\.7\.4|2\.7\.5|2\.7\.6|2\.7\.7)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Immediately remove all thirty-one exact versions of sanka-baileyss identified in the advisory from package manifests and lockfiles. Check transitive dependencies for the affected versions and block their installation. Rotate credentials and audit systems that installed or executed any of the malicious releases. See GHSA-chh9-97qr-vcxr.",
+    fixCode:
+      "// package.json\n// Remove the affected sanka-baileyss release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1426",
+    name: "@oneprolabs/hyperbdr-workflow Malicious npm Package (GHSA-35rv-cxhm-rjcw)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-35rv-cxhm-rjcw, published on 2026-12-03, classifies version 0.1.0 of the npm package @oneprolabs/hyperbdr-workflow as malicious. Any host where version 0.1.0 was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-35rv-cxhm-rjcw. This rule matches only the exact package name and the exact listed malicious versions (0.1.0) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])@oneprolabs\/hyperbdr-workflow["']\s*:\s*["'](?:=\s*)?(?:0\.1\.0)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])@oneprolabs\/hyperbdr-workflow["']\s*:\s*\{\s*"version"\s*:\s*"(?:0\.1\.0)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])@oneprolabs\/hyperbdr-workflow@(?:0\.1\.0)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@oneprolabs\/hyperbdr-workflow["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:0\.1\.0)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])@oneprolabs\/hyperbdr-workflow@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:0\.1\.0)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove @oneprolabs/hyperbdr-workflow version 0.1.0 from your project and lockfile immediately. Do not reinstall this exact release; use only versions not marked malicious by the advisory. Rotate secrets and review affected hosts for signs of unauthorized access or persistence. See GHSA-35rv-cxhm-rjcw.",
+    fixCode:
+      "// package.json\n// Remove the affected @oneprolabs/hyperbdr-workflow release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
 ];
