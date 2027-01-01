@@ -161,6 +161,9 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |
 | [Security policy](https://github.com/goklab/guardvibe/blob/main/SECURITY.md) | How to report vulnerabilities |
+| [Contributing](https://github.com/goklab/guardvibe/blob/main/CONTRIBUTING.md) | Development setup, new rules, and pull requests |
+| [Code of Conduct](https://github.com/goklab/guardvibe/blob/main/CODE_OF_CONDUCT.md) | Community standards |
+| [Discussions](https://github.com/goklab/guardvibe/discussions) | Questions and ideas |
 | [Vibe coding security guide](https://www.guardvibe.dev/vibe-coding-security) | Risks mapped to OWASP, a stage-by-stage checklist and how tools compare, plus a [printable checklist](https://www.guardvibe.dev/vibe-coding-security-checklist) |
 
 ## Security
@@ -188,4 +191,4 @@ See [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md) for details.
 
 ## License
 
-Apache 2.0 — open source. Built by [GokLab](https://github.com/goklab).
+Apache-2.0, open source. See [LICENSE](LICENSE) for the full text. Built by [GokLab](https://github.com/goklab).

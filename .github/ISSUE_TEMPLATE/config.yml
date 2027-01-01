@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/goklab/guardvibe/security/advisories/new
+    about: Report vulnerabilities privately. You can also email info@goklab.com. Do not report vulnerabilities in public issues.
+  - name: Questions and discussions
+    url: https://github.com/goklab/guardvibe/discussions
+    about: Ask questions, share ideas, and discuss GuardVibe with other users.
+  - name: Documentation
+    url: https://www.guardvibe.dev/docs
+    about: Read the GuardVibe documentation.
