@@ -19,6 +19,11 @@ body:
       description: How can we reproduce this?
     validations:
       required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
   - type: input
     id: version
     attributes:
@@ -43,3 +48,8 @@ body:
         - Windsurf
         - CLI (npx guardvibe-scan)
         - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and additional context
+      description: Remove secrets, credentials, and private code before posting.

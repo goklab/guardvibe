@@ -29,6 +29,7 @@ When reporting, it helps to include a description of the issue, steps to reprodu
 ## How Reports Are Handled
 
 - Reports are handled on a **best-effort** basis, when the maintainers are available.
+- When reviewing a report, we try to acknowledge receipt privately, reproduce the issue, and keep the reporter informed about our findings and any fix. Please wait for a reasonable opportunity to release a fix before disclosing details publicly.
 - There is **no guaranteed response time, fix time, or service level (SLA)**.
 - We appreciate every report, but we cannot commit to acknowledging, fixing, or disclosing any particular report within a specific timeframe.
 
