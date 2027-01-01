@@ -14,6 +14,7 @@
     "build",
     "README.md",
     "LICENSE",
+    "NOTICE",
     "CHANGELOG.md",
     "DISCLAIMER.md"
   ],
@@ -55,15 +56,12 @@
     "supply-chain",
     "secret-detection"
   ],
-  "funding": {
-    "url": "https://github.com/sponsors/goklab"
-  },
   "author": "GokLab",
   "license": "Apache-2.0",
-  "homepage": "https://guardvibe.dev",
+  "homepage": "https://www.guardvibe.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/goklab/guardvibe.git"
+    "url": "git+https://github.com/goklab/guardvibe.git"
   },
   "bugs": {
     "url": "https://github.com/goklab/guardvibe/issues"
