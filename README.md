@@ -13,6 +13,10 @@
 </p>
 
 <p align="center">
+  <a href="https://www.guardvibe.dev">https://www.guardvibe.dev</a>
+</p>
+
+<p align="center">
   <b>Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex.</b><br>
   777 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded by default. GuardVibe checks npm for updates and makes public CVE/advisory and package-registry lookups. Only the optional deep scan sends code to an LLM provider, and only if you configure an API key. See the <a href="https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model">security model</a> for details.
 </p>
