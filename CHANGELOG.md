@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.108.0] - 2027-01-01
+
+### Added — 5 rules from daily intel (772 → 777 rules)
+
+- **VG1422 — @dforge-core/dforge-mcp** (`GHSA-9jm3-mgww-9x75`, critical). Malware IOC for exact version 0.2.21 across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 25 tests.
+- **VG1423 — gadgethumans-mcp** (`GHSA-pmrm-7769-wf49`, critical). Malware IOC for 2 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 27 tests.
+- **VG1424 — @ironwallet/mcp-server** (`GHSA-mx29-vmmg-mmhj`, critical). Malware IOC for 2 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 25 tests.
+- **VG1425 — sanka-baileyss** (`GHSA-chh9-97qr-vcxr`, critical). Malware IOC for 31 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 56 tests.
+- **VG1426 — @oneprolabs/hyperbdr-workflow** (`GHSA-35rv-cxhm-rjcw`, critical). Malware IOC for exact version 0.1.0 across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 24 tests.
+
+CVE version-pin rule count unchanged at 391.
+
 ## [3.107.0] - 2026-12-31
 
 ### Added — 5 rules from daily intel (767 → 772 rules)
