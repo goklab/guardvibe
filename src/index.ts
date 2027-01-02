@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { resolveCredential, withDashboardSync } from "./utils/dashboard-sync.js";
+import { isCapturing, captureSync } from "./utils/sync-capture.js";
 
 import { createRequire } from "module";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -100,6 +102,67 @@ const server = new McpServer({
   version: pkg.version,
   description: `Deterministic security MCP with ${builtinRules.length} rules and 39 tools. Use secure_prompt before generating code, scan_file after edits, and full_audit for a PASS/FAIL/WARN verdict. Runs locally, with network requests for npm update checks and OSV and package lookups; optional deep_scan sends code to an LLM provider only if an API key is set.`,
 });
+
+// Optional dashboard sync for scan tools. Without a key, handlers are called directly.
+const MCP_SYNC_TOOLS: Record<string, string[]> = {
+  check_code: ["file"],
+  check_project: ["check-project"],
+  scan_directory: ["scan-directory"],
+  scan_dependencies: ["scan-dependencies"],
+  scan_hallucinated_packages: ["scan-hallucinated"],
+  scan_secrets: ["scan-secrets"],
+  scan_staged: ["scan-staged", "sarif"],
+  compliance_report: ["compliance-report"],
+  export_sarif: ["sarif"],
+  audit_config: ["audit-config"],
+  review_pr: ["review-pr"],
+  scan_secrets_history: ["scan-secrets-history"],
+  policy_check: ["policy-check"],
+  analyze_dataflow: ["taint-analysis"],
+  analyze_cross_file_dataflow: ["cross-file-taint"],
+  check_command: ["check-command"],
+  scan_config_change: ["scan-config-change"],
+  repo_security_posture: ["repo-posture"],
+  scan_file: ["mcp-file"],
+  scan_changed_files: ["changed"],
+  audit_mcp_config: ["types"],
+  scan_host_config: ["types"],
+  guardvibe_doctor: ["types"],
+  auth_coverage: ["auth-coverage"],
+  full_audit: ["full-audit"],
+};
+
+{
+  const register = server.tool.bind(server) as (...args: any[]) => any;
+  (server as any).tool = (name: string, ...rest: any[]) => {
+    const tags = Object.prototype.hasOwnProperty.call(MCP_SYNC_TOOLS, name) ? MCP_SYNC_TOOLS[name] : undefined;
+    const last = rest.length - 1;
+    if (tags && last >= 0 && typeof rest[last] === "function") {
+      const handler = rest[last] as (...args: any[]) => any;
+      rest[last] = function (this: unknown, ...args: any[]) {
+        if (process.env.GUARDVIBE_NO_UPLOAD === "1" || isCapturing() || !resolveCredential()) {
+          return handler.apply(this, args);
+        }
+        const input = args[0] && typeof args[0] === "object" ? args[0] as Record<string, unknown> : {};
+        const inputPath = [input.path, input.file_path, input.manifest_path, input.cwd]
+          .find((v): v is string => typeof v === "string" && v.length > 0);
+        let path = process.cwd();
+        let fallbackFile: string | undefined;
+        if (name === "scan_config_change") {
+          fallbackFile = typeof input.file_path === "string" ? input.file_path : "config";
+        } else if (inputPath && name !== "check_code") {
+          const guarded = guardMcpPath(inputPath);
+          if (guarded.ok) path = guarded.path;
+          else return handler.apply(this, args);
+        }
+        if (name === "check_code" || name === "analyze_dataflow") fallbackFile = "(inline)";
+        return withDashboardSync({ path, tags, fallbackFile }, () => handler.apply(this, args));
+      };
+    }
+    return register(name, ...rest);
+  };
+}
+
 
 // Tool 1: Analyze code for security vulnerabilities
 server.tool(
@@ -774,6 +837,15 @@ server.tool(
 
     const rules = getRules();
     const findings = analyzeFileAtPath(content, resolved, dirname(resolved), rules);
+    if (isCapturing()) {
+      captureSync({
+        filesScanned: 1,
+        findings: findings.map(f => ({
+          id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+          owasp: f.rule.owasp, line: f.line, file: resolved,
+        })),
+      }, "mcp-file");
+    }
     const projectRoot = findProjectRoot(resolved);
     if (format === "agent") {
       recordScan(projectRoot, { toolName: "scan_file", filesScanned: 1, findings: findings.map(f => ({ severity: f.rule.severity, ruleId: f.rule.id })) });
@@ -847,6 +919,7 @@ server.tool(
       const empty = format === "json"
         ? JSON.stringify({ summary: { total: 0, critical: 0, high: 0, medium: 0, low: 0, blocked: false }, findings: [] })
         : "No changed files to scan.";
+      if (isCapturing()) captureSync({ findings: [], filesScanned: 0 }, "changed");
       return { content: [{ type: "text", text: empty }] };
     }
 
@@ -886,6 +959,7 @@ server.tool(
       } catch { /* skip unreadable files */ }
     }
 
+    if (isCapturing()) captureSync({ findings: allFindings, filesScanned: changedFiles.length }, "changed");
     // Record stats
     recordScan(root, { toolName: "scan_changed_files", filesScanned: changedFiles.length, findings: allFindings.map(f => ({ severity: f.severity, ruleId: f.id })) });
     const statsSummary = getSummaryLine(root, allFindings.length, format);

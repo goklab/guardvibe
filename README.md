@@ -67,7 +67,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 - **782 security rules, 39 tools** purpose-built for the stacks AI agents generate
 - **Zero setup friction** — `npx guardvibe` and you're scanning
-- **No account required** — runs locally, no API keys needed for standard scans, no GuardVibe cloud; your code is not uploaded unless you use the optional deep scan ([network use](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model))
+- **No account required** — runs locally, no API keys needed for standard scans; your code is not uploaded unless you use the optional deep scan ([network use](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model))
 - **Understands your stack** — not generic SAST, but rules that know Next.js, Supabase, Stripe, Clerk, and the tools you actually use
 - **CVE version intelligence** — detects 391 known vulnerable package versions in package.json, refreshed every day from GHSA / OSV.dev / CISA KEV
 - **AI agent & MCP security** — detects MCP server vulnerabilities, tool-description prompt injection (OWASP MCP Top 10), model-controlled sandbox-disable flags, excessive AI permissions, indirect prompt injection
@@ -75,12 +75,13 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 - **Pre-commit hook** — block insecure code before it reaches your repo
 - **CI/CD ready** — GitHub Actions workflow with SARIF upload to Security tab
 - **Agent-friendly output** — JSON format for AI agents, Markdown for humans, SARIF for CI/CD
-- **Plugin system** — extend with community or premium rule packs
+- **Plugin system** — extend with community rule packs
 - **Taint analysis that knows sanitizers** — dataflow stops at DOMPurify, escape functions and parameterized queries, so sanitized paths don't raise findings
 - **One score for the whole project** — code, dependencies, config, secrets, auth coverage and taint analysis all count toward it
 
 ## What's new
 
+- **v3.110.0** — Optional dashboard sync for CLI and MCP, login and logout commands, --exclude for directory scans
 - **v3.109.1** — Internal refactor of SARIF reporting; documentation updates.
 - **v3.109.0** — Exact-version malware IOCs for four trojanized MCP server forks (mcp-sequential-thinking-kit, mcp-memory-kit, mcp-everything-kit, mcp-filesystem-kit) and mcp-usdt-invoice
 - **v3.108.0** — Exact-version malware IOCs for @dforge-core/dforge-mcp, gadgethumans-mcp, @ironwallet/mcp-server, sanka-baileyss and @oneprolabs/hyperbdr-workflow
@@ -158,6 +159,7 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 | [MCP tools & CLI](https://github.com/goklab/guardvibe/blob/main/docs/tools.md) | All 39 MCP tools, slopsquat / hallucinated-package detection, CLI commands & options, prompt-level security (shift left) with `secure_prompt` |
 | [Rules & coverage](https://github.com/goklab/guardvibe/blob/main/docs/rules.md) | What GuardVibe scans, 782 rules across 25 modules, how it works, performance, GuardVibe scans itself |
 | [Plugin system](https://github.com/goklab/guardvibe/blob/main/docs/plugins.md) | Writing a plugin, plugin rule schema, loading plugins |
+| [Dashboard sync](https://github.com/goklab/guardvibe/blob/main/docs/dashboard-sync.md) | Optional sync of scan metadata from the CLI, MCP server and GitHub Actions |
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |
 | [Security policy](https://github.com/goklab/guardvibe/blob/main/SECURITY.md) | How to report vulnerabilities |

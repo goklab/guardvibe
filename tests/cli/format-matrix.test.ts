@@ -47,11 +47,12 @@ describe("CLI — --format matrix", () => {
     assert.equal(JSON.parse(stdout).schema, "guardvibe.agent.v1");
   });
 
-  it("scan --format agent errors clearly instead of silent markdown", () => {
-    const { stdout, exitCode } = runCLI(["scan", ".", "--format", "agent"]);
-    assert.equal(exitCode, 1, "must not exit 0 with a markdown fallback");
-    assert.match(stdout, /not supported by this command/i);
-    assert.doesNotMatch(stdout, /# GuardVibe Directory Security Report/, "must NOT silently emit markdown");
+  it("scan --format agent emits the agent contract", () => {
+    const { stdout } = runCLI(["scan", ".", "--format", "agent"]);
+    const parsed = JSON.parse(stdout);
+    assert.equal(parsed.schema, "guardvibe.agent.v1");
+    assert.ok(parsed.findings.length > 0);
+    assert.doesNotMatch(stdout, /# GuardVibe Directory Security Report/);
   });
 
   it("scan --format buddy errors clearly", () => {

@@ -1,3 +1,4 @@
+import { failWithSync } from "../utils/sync-capture.js";
 /**
  * CLI: guardvibe audit
  * Full security audit from terminal with PASS/FAIL verdict.
@@ -46,5 +47,5 @@ export async function runAudit(args: string[]): Promise<void> {
   // Print result hash to stderr for CI piping
   console.error(`result-hash: ${result.resultHash}`);
 
-  if (shouldFail(failCheckOutput, failOn)) process.exit(1);
+  if (shouldFail(failCheckOutput, failOn)) await failWithSync();
 }

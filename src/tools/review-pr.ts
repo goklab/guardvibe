@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { execFileSync } from "child_process";
 import { extname, basename } from "path";
 import { analyzeCode } from "./check-code.js";
@@ -141,6 +142,11 @@ export function reviewPr(
 
   const changedFiles = getChangedFiles(cwd, resolvedBase);
   if (changedFiles.length === 0) {
+    if (isCapturing()) {
+      try {
+        (() => { captureSync({ summary: { total: 0, files: 0 }, findings: [] }, "review-pr"); return; })();
+      } catch { /* Sync must not affect scanning. */ }
+    }
     if (format === "json") return JSON.stringify({ summary: { total: 0, files: 0 }, findings: [] });
     if (format === "annotations") return JSON.stringify([]);
     return "# GuardVibe PR Review\n\nNo changed files found.";
@@ -197,6 +203,28 @@ export function reviewPr(
   }
 
   // --- JSON FORMAT ---
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      summary: {
+        total, critical, high, medium,
+        files: scannedFiles.length, changedFiles: changedFiles.length,
+        diffOnly, blocked, failOn, base,
+      },
+      findings: reportFindings.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        owasp: f.rule.owasp, file: f.file, line: f.line, match: f.match,
+        inDiff: f.inDiff, fix: f.rule.fix, fixCode: f.rule.fixCode,
+        compliance: f.rule.compliance,
+        confidence: f.confidence,
+        exploitability: f.exploitability,
+        impactArea: f.impactArea,
+      })),
+    }, "review-pr"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       summary: {

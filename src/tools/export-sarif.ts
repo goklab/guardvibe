@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { createRequire } from "module";
 import { readFileSync, statSync } from "fs";
 import { isAbsolute, resolve } from "path";
@@ -74,10 +75,10 @@ function resultEntry(entry: SarifEntry): Record<string, unknown> {
   };
 }
 
-export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
+export const exportSarif = (path: string, rules?: SecurityRule[], extraExcludes: string[] = []): string => {
   const scanRoot = resolve(path);
   const config = loadConfig(scanRoot);
-  const excludes = new Set([...DEFAULT_EXCLUDES, ...config.scan.exclude]);
+  const excludes = new Set([...DEFAULT_EXCLUDES, ...config.scan.exclude, ...extraExcludes]);
   const filePaths: string[] = [];
   // Accept a single file (for `check <file> --format sarif`) or a directory.
   let isFile = false;
@@ -86,6 +87,7 @@ export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
   else walkDirectory(scanRoot, true, excludes, filePaths);
 
   const entries: SarifEntry[] = [];
+  let scannedFiles = 0;
 
   for (const filePath of filePaths) {
     try {
@@ -95,6 +97,7 @@ export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
       if (!detectFileLanguage(filePath)) continue;
 
       const findings = analyzeFileAtPath(content, filePath, scanRoot, rules);
+      scannedFiles++;
 
       for (const finding of findings) {
         entries.push({ file: filePath, line: finding.line, rule: finding.rule });
@@ -102,7 +105,17 @@ export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
     } catch { /* skip */ }
   }
 
-  return renderSarifDocument(entries);
+  const document = renderSarifDocument(entries);
+  if (isCapturing()) {
+    captureSync({
+      filesScanned: scannedFiles,
+      findings: entries.map(e => ({
+        id: e.rule.id, name: e.rule.name, severity: e.rule.severity,
+        owasp: e.rule.owasp, file: e.file, line: e.line,
+      })),
+    }, "sarif");
+  }
+  return document;
 };
 /**
  * Serializes exactly the findings passed in, keeping their order.
@@ -110,6 +123,15 @@ export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
  * part of the static catalog are listed as well. Source text is never included.
  */
 export function renderSarifDocument(entries: readonly SarifEntry[]): string {
+  if (isCapturing()) {
+    captureSync({
+      findings: entries.map(e => ({
+        id: e.rule.id, name: e.rule.name, severity: e.rule.severity,
+        owasp: e.rule.owasp, file: e.file, line: e.line,
+      })),
+    }, "sarif");
+  }
+
   const descriptors = new Map<string, SecurityRule>();
   const results: Record<string, unknown>[] = [];
   for (const entry of entries) {

@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 // guardvibe-ignore — this file defines taint analysis patterns, not vulnerable code
 /**
  * Basic taint analysis — tracks user input flowing into dangerous sinks.
@@ -368,6 +369,24 @@ export function analyzeTaint(code: string, language: string, filePath?: string):
 }
 
 export function formatTaintFindings(findings: TaintFinding[], format: "markdown" | "json"): string {
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      summary: {
+        total: findings.length,
+        critical: findings.filter(f => f.severity === "critical").length,
+        high: findings.filter(f => f.severity === "high").length,
+        medium: findings.filter(f => f.severity === "medium").length,
+      },
+      findings: findings.map(f => ({
+        severity: f.severity, source: f.source, sink: f.sink,
+        chain: f.chain, description: f.description, fix: f.fix,
+      })),
+    }, "taint-analysis"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       summary: {

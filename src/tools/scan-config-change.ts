@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 // guardvibe-ignore — config change analyzer contains security pattern descriptions
 /**
  * Config change analyzer — compares before/after config to detect security downgrades.
@@ -102,6 +103,17 @@ export function scanConfigChange(
   const order: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
   findings.sort((a, b) => (order[a.severity] ?? 4) - (order[b.severity] ?? 4));
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      summary: { total: findings.length, critical: findings.filter(f => f.severity === "critical").length,
+        high: findings.filter(f => f.severity === "high").length, file: filePath, downgradeDetected: findings.length > 0 },
+      findings,
+    }, "scan-config-change"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       summary: { total: findings.length, critical: findings.filter(f => f.severity === "critical").length,

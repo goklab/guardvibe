@@ -43,7 +43,7 @@ export function parseArgs(args: string[]): { flags: Record<string, string | true
     if (args[i].startsWith("--")) {
       const key = args[i].slice(2);
       const next = args[i + 1];
-      if (next && !next.startsWith("--")) {
+      if (next && !next.startsWith("--") && key !== "no-upload" && key !== "help") {
         flags[key] = next;
         i++;
       } else {

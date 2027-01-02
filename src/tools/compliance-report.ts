@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { readFileSync, statSync } from "fs";
 import { extname, basename, resolve } from "path";
 import { analyzeCode, type Finding } from "./check-code.js";
@@ -58,6 +59,63 @@ export function complianceReport(
     }
   }
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    const controls: Record<string, Array<{
+      id: string; name: string; severity: string; file: string; line: number;
+      exploit?: string; audit?: string;
+    }>> = {};
+    for (const [control, items] of controlMap.entries()) {
+      controls[control] = items.map(i => ({
+        id: i.finding.rule.id, name: i.finding.rule.name,
+        severity: i.finding.rule.severity, file: i.finding.filePath, line: i.finding.line,
+        exploit: i.finding.rule.exploit, audit: i.finding.rule.audit,
+      }));
+    }
+
+    const critical = relevant.filter(f => f.rule.severity === "critical").length;
+    const high = relevant.filter(f => f.rule.severity === "high").length;
+    const medium = relevant.filter(f => f.rule.severity === "medium").length;
+
+    // Count controls that have zero findings as "passed"
+    const totalControls = controlMap.size;
+    const failedControls = totalControls; // all mapped controls have findings
+    const passedControls = 0; // controls without findings are not in the map
+    const complianceScore = totalControls === 0 ? 100 : Math.round((passedControls / totalControls) * 100);
+
+    // Flatten all findings, sort by severity, limit to top 50
+    const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+    const allFindingsFlat = relevant
+      .map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        file: f.filePath, line: f.line,
+        exploit: f.rule.exploit, audit: f.rule.audit,
+      }))
+      .sort((a, b) => (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4));
+
+    const MAX_JSON_FINDINGS = 50;
+    const truncated = allFindingsFlat.length > MAX_JSON_FINDINGS;
+    const topFindings = allFindingsFlat.slice(0, MAX_JSON_FINDINGS);
+
+    captureSync({
+      summary: {
+        framework,
+        totalControls,
+        passedControls,
+        failedControls,
+        totalFindings: relevant.length,
+        critical, high, medium,
+        complianceScore,
+        mode,
+      },
+      controls,
+      findings: topFindings,
+      ...(truncated ? { truncation: { shown: MAX_JSON_FINDINGS, total: allFindingsFlat.length, note: "Sorted by severity. Use scan_file on individual files for full details." } } : {}),
+    }, "compliance-report"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     const controls: Record<string, Array<{
       id: string; name: string; severity: string; file: string; line: number;

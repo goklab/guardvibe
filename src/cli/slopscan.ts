@@ -1,3 +1,4 @@
+import { failWithSync } from "../utils/sync-capture.js";
 /**
  * CLI: guardvibe slopscan [path]
  * Detect AI-hallucinated / slopsquatted packages (phantom imports + typosquats + registry truth).
@@ -32,9 +33,9 @@ export async function runSlopscan(args: string[]): Promise<void> {
   if (format === "json") {
     try {
       const parsed = JSON.parse(output);
-      if ((parsed.findings ?? []).length > 0) process.exit(1);
+      if ((parsed.findings ?? []).length > 0) await failWithSync();
     } catch { /* ignore */ }
   } else if (/^\*\*\d+ suspicious package/m.test(output)) {
-    process.exit(1);
+    await failWithSync();
   }
 }

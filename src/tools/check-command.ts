@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 // guardvibe-ignore — this file analyzes shell commands for security risks
 import { resolve, basename } from "path";
 import { existsSync } from "fs";
@@ -243,6 +244,13 @@ export function checkCommand(
     worstVerdict.confidence = Math.min(0.95, worstVerdict.confidence + contextDetails.length * 0.02);
   }
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync(worstVerdict, "check-command"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify(worstVerdict);
   }

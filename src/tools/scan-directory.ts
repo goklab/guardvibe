@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { createRequire } from "module";
 import { readFileSync, statSync } from "fs";
 import { basename, resolve } from "path";
@@ -210,6 +211,17 @@ export function scanDirectory(
     } catch {
       // baseline file unreadable, skip comparison
     }
+  }
+
+  if (isCapturing()) {
+    captureSync({
+      summary: { score },
+      metadata: { filesScanned: metadata.filesScanned },
+      findings: allFindings.length ? scanResults.flatMap(r => r.findings.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        owasp: f.rule.owasp, line: f.line, file: r.path,
+      }))) : [],
+    }, "scan-directory");
   }
 
   // MCP output size limit — large projects can produce 300K+ characters which

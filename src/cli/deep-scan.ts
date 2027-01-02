@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 /**
  * CLI: guardvibe deep-scan <file>
  * LLM-powered deep security analysis.
@@ -93,6 +94,15 @@ export async function runDeepScan(args: string[]): Promise<void> {
   }
 
   const findings = parseDeepScanResult(llmResponse);
+  if (isCapturing()) {
+    captureSync({
+      filesScanned: 1,
+      findings: findings.map(f => ({
+        id: "DEEP:" + f.type, name: "Deep scan: " + f.type,
+        severity: f.severity, file: path,
+      })),
+    }, "deep-scan");
+  }
   const output = formatDeepScanFindings(findings, format);
   console.log(output);
 }

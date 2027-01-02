@@ -23,7 +23,14 @@ if (SCAN_SCRIPT_DETECTED) {
     printUsage();
   } else {
     const { runScan } = await import("./cli/scan.js");
-    await runScan();
+    const { withDashboardSync } = await import("./utils/dashboard-sync.js");
+    const { parseArgs, getStringFlag } = await import("./cli/args.js");
+    const { flags } = parseArgs(scanArgs);
+    await withDashboardSync(
+      { path: ".", project: getStringFlag(flags, "project") ?? undefined, tags: ["scan-staged", "sarif"] },
+      () => runScan(),
+      flags["no-upload"] !== undefined,
+    );
   }
 } else {
   await main();
@@ -50,6 +57,9 @@ function printUsage(): void {
     npx guardvibe compliance [path]     Compliance report (--framework SOC2|GDPR|...)
     npx guardvibe deep-scan <file>   LLM-powered deep scan (IDOR, business logic, race conditions)
     npx guardvibe slopscan [path]    Detect AI-hallucinated / slopsquatted packages (--offline = deterministic-only)
+    npx guardvibe login <key>        Save a key and enable optional dashboard sync
+    npx guardvibe whoami             Show dashboard sync status
+    npx guardvibe logout             Remove the saved key and stop dashboard sync
     npx guardvibe init <platform>    Setup MCP server configuration
     npx guardvibe hook install       Install pre-commit security hook
     npx guardvibe hook uninstall     Remove pre-commit security hook
@@ -65,6 +75,9 @@ function printUsage(): void {
     --output <file>       Write results to file instead of stdout
     --fail-on <level>     Exit 1 when findings at this level or above exist
                           critical (default) | high | medium | low | none
+    --exclude <path>      (scan) Skip a file or directory name; repeat or separate with commas
+    --project <name>      Project name used for optional dashboard sync
+    --no-upload           Skip dashboard sync for this run
     --baseline <file>     Compare against a previous scan JSON for fix tracking
     --save-baseline       Save current scan as baseline (.guardvibe-baseline.json)
     --all-lines           (diff) Report all findings in changed files, not just newly-added lines
@@ -134,8 +147,60 @@ async function main(): Promise<void> {
   const subArgs = args.slice(1);
 
   // One-time GitHub star prompt after human-readable interactive runs (stderr only).
+  const scanCommands = new Set([
+    "scan", "diff", "check", "doctor", "audit", "check-cmd",
+    "auth-coverage", "compliance", "deep-scan", "slopscan",
+  ]);
+
+  if ((scanCommands.has(command) || ["login", "logout", "whoami"].includes(command)) &&
+      (subArgs.includes("--help") || subArgs.includes("-h"))) {
+    printUsage();
+    return;
+  }
+
+  if (command === "login" || command === "logout" || command === "whoami") {
+    const account = await import("./cli/sync-account.js");
+    if (command === "login") account.runLogin(subArgs);
+    else if (command === "logout") account.runLogout();
+    else account.runWhoami();
+    return;
+  }
+
   registerStarPromptOnExit(args);
 
+  if (scanCommands.has(command)) {
+    const { withDashboardSync } = await import("./utils/dashboard-sync.js");
+    const { parseArgs, getStringFlag } = await import("./cli/args.js");
+    const { flags, positional } = parseArgs(subArgs);
+    let path = positional[0] ?? ".";
+    let tags: string[] = [];
+    switch (command) {
+      case "scan":
+        tags = flags["staged"] ? ["scan-staged", "sarif"] : ["scan-directory", "sarif", "file"];
+        if (flags["staged"]) path = ".";
+        break;
+      case "diff": path = "."; tags = ["diff"]; break;
+      case "check": tags = ["file", "sarif"]; break;
+      case "doctor": tags = ["types"]; break;
+      case "audit": tags = ["full-audit"]; break;
+      case "check-cmd": path = "."; tags = ["check-command"]; break;
+      case "auth-coverage": tags = ["auth-coverage"]; break;
+      case "compliance": tags = ["compliance-report"]; break;
+      case "deep-scan": tags = ["deep-scan"]; break;
+      case "slopscan": tags = ["scan-hallucinated"]; break;
+    }
+    await withDashboardSync(
+      { path, project: getStringFlag(flags, "project") ?? undefined, tags },
+      () => dispatch(command, subArgs),
+      flags["no-upload"] !== undefined,
+    );
+    return;
+  }
+
+  await dispatch(command, subArgs);
+}
+
+async function dispatch(command: string, subArgs: string[]): Promise<void> {
   if (command === "init") {
     const { runInit } = await import("./cli/init.js");
     runInit(subArgs);

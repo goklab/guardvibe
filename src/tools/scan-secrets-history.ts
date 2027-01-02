@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { execFileSync } from "child_process";
 import { resolve } from "path";
 import { scanContent, type SecretFinding } from "./scan-secrets.js";
@@ -70,6 +71,11 @@ export function scanSecretsHistory(
   const commits = getCommitList(cwd, maxCommits);
 
   if (commits.length === 0) {
+    if (isCapturing()) {
+      try {
+        (() => { captureSync({ summary: { total: 0, commits: 0 }, findings: [] }, "scan-secrets-history"); return; })();
+      } catch { /* Sync must not affect scanning. */ }
+    }
     if (format === "json") return JSON.stringify({ summary: { total: 0, commits: 0 }, findings: [] });
     return "# GuardVibe Git History Secret Scan\n\nNo git history found.";
   }
@@ -124,6 +130,28 @@ export function scanSecretsHistory(
   const activeCount = allFindings.filter(f => f.status === "active").length;
   const removedCount = allFindings.filter(f => f.status === "removed").length;
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      summary: {
+        total: allFindings.length,
+        active: activeCount,
+        removed: removedCount,
+        commitsScanned: commits.length,
+        critical: allFindings.filter(f => f.severity === "critical").length,
+        high: allFindings.filter(f => f.severity === "high").length,
+      },
+      findings: allFindings.map(f => ({
+        provider: f.provider, severity: f.severity, file: f.file,
+        line: f.line, match: f.match, fix: f.fix,
+        commit: f.commit, commitDate: f.commitDate, author: f.author,
+        status: f.status,
+      })),
+    }, "scan-secrets-history"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       summary: {

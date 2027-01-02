@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { readdirSync, readFileSync, existsSync } from "fs";
 import { join, resolve } from "path";
 
@@ -155,6 +156,11 @@ export function repoSecurityPosture(path: string, format: "markdown" | "json" = 
     stats: { files, dirs, hasAuth, hasPayments, hasPII, hasInfra },
   };
 
+  if (isCapturing()) {
+    try {
+      (() => { captureSync(result, "repo-posture"); return; })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") return JSON.stringify(result);
 
   const lines = [

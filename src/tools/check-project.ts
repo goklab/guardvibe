@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { analyzeCode, formatFindingsJson, type Finding } from "./check-code.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { calculateScore, scoreToGrade } from "../utils/scoring.js";
@@ -86,6 +87,20 @@ export function checkProject(files: FileInput[], format: "markdown" | "json" = "
   });
   const grade = scoreToGrade(score);
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+        summary: { score },
+        filesScanned: scannedCount,
+        findings: results.flatMap(r => r.findings.map(f => ({
+          id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+          owasp: f.rule.owasp, line: f.line, file: r.path,
+        }))),
+      }, "check-project"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return formatFindingsJson(allFindings, { grade, score });
   }

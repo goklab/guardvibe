@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, resolve, basename } from "path";
 import { customAuthGuardPattern, filePathToUrlPath, parseMiddlewareMatchers, routeMatchesMatcher } from "./auth-coverage.js";
@@ -374,6 +375,32 @@ export function auditConfig(
   const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
   issues.sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    const critical = issues.filter(i => i.severity === "critical").length;
+    const high = issues.filter(i => i.severity === "high").length;
+    const medium = issues.filter(i => i.severity === "medium").length;
+    const low = issues.filter(i => i.severity === "low").length;
+    captureSync({
+      summary: {
+        total: issues.length, critical, high, medium, low,
+        filesAnalyzed: {
+          nextConfig: files.nextConfig?.path ?? null,
+          middleware: files.middleware?.path ?? null,
+          envFiles: files.envFiles.map(e => e.path),
+          vercelConfig: files.vercelConfig?.path ?? null,
+          routeHandlers: files.routeHandlers.length,
+        },
+      },
+      issues: issues.map(i => ({
+        id: i.id, severity: i.severity, category: i.category,
+        title: i.title, description: i.description, fix: i.fix, files: i.files,
+      })),
+    }, "audit-config"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     const critical = issues.filter(i => i.severity === "critical").length;
     const high = issues.filter(i => i.severity === "high").length;

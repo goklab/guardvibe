@@ -118,7 +118,7 @@ If a rule triggers on safe code:
   ```json
   { "rules": { "disable": ["VG030"] } }
   ```
-- **Path exclusion:** Add directories to `scan.exclude` in `.guardviberc`:
+- **Path exclusion:** Pass `--exclude <path>` to `scan` (repeat the flag or separate values with commas), or add directories to `scan.exclude` in `.guardviberc`:
   ```json
   { "scan": { "exclude": ["fixtures/", "test-data/"] } }
   ```
@@ -134,11 +134,12 @@ If a rule triggers on safe code:
 GuardVibe is designed for use on sensitive and proprietary codebases:
 
 - **Local execution.** Scanning happens on your machine, and your code is not uploaded. The network calls GuardVibe makes are listed below.
-- **No accounts, no telemetry.** There is no signup, no cloud dashboard, and no usage tracking. Standard scans need no API key; only the optional deep scan uses one.
+- **No telemetry.** Standard scans need no account and no API key. Without an explicitly configured dashboard key, scan results stay local. Optional deep scans use a separate LLM provider key.
 - **Network calls.**
   - `scan_dependencies` and `check_dependencies`, and `full_audit` (which includes a dependency scan), query the [OSV API](https://osv.dev/) for known CVEs. They send dependency package names, versions, and ecosystem, not your source code.
   - `check_package_health` queries the npm registry and the npm downloads API for a package name.
   - `scan_hallucinated_packages` / `slopscan` query the npm registry for package names found in your imports by default; pass `online: false` or `--offline` to skip this.
   - A version update check requests `https://registry.npmjs.org/guardvibe/latest` at most once a day and sends no project data. Disable it with `GUARDVIBE_NO_UPDATE_CHECK=1`.
+  - The optional [dashboard sync](https://github.com/goklab/guardvibe/blob/main/docs/dashboard-sync.md) sends scan metadata (rule IDs, severities, relative file paths, line numbers, scores, project and Git information) only after you save a key with `login` or set `GUARDVIBE_API_KEY` / `GUARDVIBE_TOKEN`. It does not send source code.
   - The optional `deep_scan` sends the code you pass to it to Anthropic or OpenAI, and only if you set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Without a key it makes no request.
 - **Air-gapped environments.** All code analysis rules run offline. Dependency vulnerability checks and the npm-registry lookup in slopsquat detection need network access; without it they degrade gracefully or are skipped.

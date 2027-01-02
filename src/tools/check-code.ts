@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { basename } from "path";
 import { owaspRules, type SecurityRule } from "../data/rules/index.js";
 import { loadConfig } from "../utils/config.js";
@@ -1651,6 +1652,15 @@ export function renderFindings(
   format: "markdown" | "json" | "buddy" = "markdown",
   filePath?: string,
 ): string {
+  if (isCapturing()) {
+    captureSync({
+      filesScanned: 1,
+      findings: findings.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        owasp: f.rule.owasp, line: f.line, file: filePath || "(inline)",
+      })),
+    }, "file");
+  }
   if (format === "json") {
     return formatFindingsJson(findings);
   }

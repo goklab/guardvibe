@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { execFileSync } from "child_process";
 import { formatFindingsJson, type Finding } from "./check-code.js";
 import { analyzeFileAtPath, detectFileLanguage } from "./file-security.js";
@@ -56,6 +57,7 @@ export function scanStaged(
 
   const sarifRequested = format === "sarif";
   if (stagedFiles.length === 0 && !sarifRequested) {
+    if (isCapturing()) captureSync({ findings: [], filesScanned: 0 }, "scan-staged");
     return [
       "# GuardVibe Pre-Commit Report",
       "",
@@ -112,6 +114,20 @@ export function scanStaged(
   const score = Math.max(0, Math.min(100, Math.round(100 - density * 20)));
   const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : score >= 25 ? "D" : "F";
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+        summary: { score },
+        filesScanned: scannedCount,
+        findings: results.flatMap(r => r.findings.map(f => ({
+          id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+          owasp: f.rule.owasp, line: f.line, file: r.path,
+        }))),
+      }, "scan-staged"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return formatFindingsJson(allFindings, { grade, score });
   }

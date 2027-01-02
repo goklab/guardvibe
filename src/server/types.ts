@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import type { z } from "zod";
 import { securityBanner, bannerFields } from "../utils/banner.js";
 
@@ -147,6 +148,35 @@ export function formatHostFindings(
   format: "markdown" | "json",
   title: string = "Host Security Report",
 ): string {
+  if (isCapturing()) {
+    try {
+      (() => {
+    const critical = findings.filter(f => f.severity === "critical").length;
+    const high = findings.filter(f => f.severity === "high").length;
+    const medium = findings.filter(f => f.severity === "medium").length;
+    const low = findings.filter(f => f.severity === "low").length;
+    const info = findings.filter(f => f.severity === "info").length;
+
+    const { grade, score } = bannerFields({ total: findings.length, critical, high, medium, low, filesScanned: scannedFiles.length });
+    captureSync({
+      summary: {
+        total: findings.length,
+        critical, high, medium, low, info,
+        grade, score,
+        scannedFiles: scannedFiles.length,
+        skippedFiles: skippedFiles.length,
+      },
+      findings: findings.map(f => ({
+        ...f,
+        description: redactSecrets(f.description),
+        remediation: redactSecrets(f.remediation),
+        patchPreview: f.patchPreview ? redactSecrets(f.patchPreview) : undefined,
+      })),
+      manifest: { scanned: scannedFiles, skipped: skippedFiles },
+    }, "types"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     const critical = findings.filter(f => f.severity === "critical").length;
     const high = findings.filter(f => f.severity === "high").length;

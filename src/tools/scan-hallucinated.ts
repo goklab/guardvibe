@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 // guardvibe-ignore — defines import-detection regexes; the `import`/`require`/`from`
 // string literals here are detector patterns, not vulnerable code.
 /**
@@ -480,6 +481,11 @@ export async function scanHallucinatedPackages(
     findings,
   };
 
+  if (isCapturing()) {
+    try {
+      (() => { captureSync(result, "scan-hallucinated"); return; })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") return JSON.stringify(result);
   return renderMarkdown(result);
 }

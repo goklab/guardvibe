@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { readFileSync } from "fs";
 import { basename, dirname } from "path";
 import { parseManifest } from "../utils/manifest-parser.js";
@@ -104,6 +105,29 @@ export async function scanDependencies(
     }
   }
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    const sevCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+    for (const pr of pkgResults) {
+      for (const v of pr.vulnerabilities) {
+        if (v.severity in sevCounts) sevCounts[v.severity as keyof typeof sevCounts]++;
+      }
+    }
+    captureSync({
+      summary: {
+        total: packages.length,
+        vulnerable: criticalPackages.length,
+        vulnerablePackages: criticalPackages.length,
+        totalAdvisories: totalVulns,
+        ...(reach ? { reachableVulnerable: [...reach.values()].filter(x => x.reachable).length } : {}),
+        ...sevCounts,
+      },
+      packages: pkgResults,
+    }, "scan-dependencies"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     const sevCounts = { critical: 0, high: 0, medium: 0, low: 0 };
     for (const pr of pkgResults) {

@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 /**
  * Full Audit — single source of truth for AI assistants.
  * Orchestrates all security tools in one call, produces:
@@ -783,6 +784,7 @@ export function formatAuditSarif(result: AuditResult): string {
 }
 
 export function formatAuditResult(result: AuditResult, format: "markdown" | "json" | "terminal" | "sarif"): string {
+  if (isCapturing()) captureSync(result, "full-audit");
   if (format === "sarif") {
     return formatAuditSarif(result);
   }

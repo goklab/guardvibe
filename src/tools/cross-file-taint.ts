@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 // guardvibe-ignore — this file defines cross-file taint analysis patterns, not vulnerable code
 /**
  * Cross-file taint analysis — tracks user input flowing across module boundaries.
@@ -764,6 +765,36 @@ export function formatCrossFileTaintFindings(
     perFileSummary.push({ file, findings });
   }
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      summary: {
+        crossFileFlows: crossFileFindings.length,
+        perFileFlows: perFileSummary.reduce((sum, f) => sum + f.findings.length, 0),
+        total: crossFileFindings.length + perFileSummary.reduce((sum, f) => sum + f.findings.length, 0),
+        critical: crossFileFindings.filter(f => f.severity === "critical").length +
+          perFileSummary.reduce((sum, f) => sum + f.findings.filter(ff => ff.severity === "critical").length, 0),
+        high: crossFileFindings.filter(f => f.severity === "high").length +
+          perFileSummary.reduce((sum, f) => sum + f.findings.filter(ff => ff.severity === "high").length, 0),
+        medium: crossFileFindings.filter(f => f.severity === "medium").length +
+          perFileSummary.reduce((sum, f) => sum + f.findings.filter(ff => ff.severity === "medium").length, 0),
+      },
+      crossFileFindings: crossFileFindings.map(f => ({
+        severity: f.severity, source: f.source, sink: f.sink,
+        chain: f.chain, description: f.description, fix: f.fix,
+      })),
+      perFileFindings: perFileSummary.map(pf => ({
+        file: pf.file,
+        findings: pf.findings.map(f => ({
+          severity: f.severity, source: f.source, sink: f.sink,
+          chain: f.chain, description: f.description, fix: f.fix,
+        })),
+      })),
+    }, "cross-file-taint"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       summary: {

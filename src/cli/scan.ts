@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 /**
  * CLI: guardvibe scan [path], guardvibe diff [base], guardvibe check <file>
  * Also: guardvibe-scan (pre-commit hook / CI entry point)
@@ -55,8 +56,28 @@ export async function runScan(): Promise<void> {
 export async function runDirectoryScan(targetPath: string, flags: Record<string, string | true>): Promise<void> {
   const { scanDirectory } = await import("../tools/scan-directory.js");
 
-  const format = validateFormat(flags, ["markdown", "json", "sarif"]);
+  const format = validateFormat(flags, ["markdown", "json", "sarif", "agent"]);
   const outputFile = getOutputPath(flags);
+  const excludes: string[] = [];
+  if (flags.exclude === true) {
+    console.error("  [ERR] --exclude requires a file or directory name");
+    process.exit(1);
+  }
+  if (typeof flags.exclude === "string") {
+    const values: string[] = [];
+    for (let i = 0; i < process.argv.length; i++) {
+      if (process.argv[i] === "--exclude" && process.argv[i + 1] && !process.argv[i + 1].startsWith("--")) {
+        values.push(process.argv[i + 1]);
+      }
+    }
+    if (!values.length) values.push(flags.exclude);
+    for (const value of values) {
+      for (const item of value.split(",")) {
+        const cleaned = item.trim().replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+        if (cleaned) excludes.push(cleaned);
+      }
+    }
+  }
   const baselinePath = getStringFlag(flags, "baseline");
   const saveBaseline = flags["save-baseline"] === true || typeof flags["save-baseline"] === "string";
   const full = flags["full"] === true;
@@ -66,9 +87,38 @@ export async function runDirectoryScan(targetPath: string, flags: Record<string,
 
   if (format === "sarif") {
     const { exportSarif } = await import("../tools/export-sarif.js");
-    result = exportSarif(scanPath);
+    result = excludes.length ? exportSarif(scanPath, undefined, excludes) : exportSarif(scanPath);
+  } else if (format === "agent") {
+    const parsed = JSON.parse(scanDirectory(scanPath, true, excludes, "json", undefined, baselinePath ?? undefined, full));
+    const { buildAgentReport } = await import("../tools/agent-output.js");
+    const { detectFileLanguage } = await import("../tools/file-security.js");
+    const { analyzeFileAtPath } = await import("../tools/file-security.js");
+    const findings: Array<import("../tools/agent-output.js").AgentFinding> = [];
+    const byFile = new Map<string, Set<string>>();
+    for (const f of parsed.findings ?? []) {
+      if (typeof f.file !== "string") continue;
+      if (!byFile.has(f.file)) byFile.set(f.file, new Set());
+      byFile.get(f.file)!.add(f.id + ":" + f.line);
+    }
+    for (const [file, wanted] of byFile) {
+      try {
+        const content = readFileSync(file, "utf8");
+        const language = detectFileLanguage(file);
+        if (!language) continue;
+        const selected = analyzeFileAtPath(content, file, scanPath).filter(f => wanted.has(f.rule.id + ":" + f.line));
+        findings.push(...buildAgentReport(selected, content, language, file).findings);
+      } catch { /* Skip files that changed or cannot be read. */ }
+    }
+    result = JSON.stringify({
+      schema: "guardvibe.agent.v1",
+      file: scanPath,
+      total: findings.length,
+      autoFixable: findings.filter(f => f.autoFixable).length,
+      summary: parsed.summary,
+      findings,
+    });
   } else {
-    result = scanDirectory(scanPath, true, [], format === "json" ? "json" : "markdown", undefined, baselinePath ?? undefined, full);
+    result = scanDirectory(scanPath, true, excludes, format === "json" ? "json" : "markdown", undefined, baselinePath ?? undefined, full);
   }
 
   if (outputFile) {
@@ -127,6 +177,7 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
   }
 
   if (changedFiles.length === 0 && !wantsSarif) {
+    if (isCapturing()) captureSync({ findings: [], filesScanned: 0 }, "diff");
     console.log("  No changed files to scan.");
     return;
   }
@@ -173,6 +224,7 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
       fix: entry.rule.fix,
     });
   }
+  if (isCapturing()) captureSync({ findings: allFindings, filesScanned: changedFiles.length }, "diff");
   const mode = allLines ? "all changed lines" : "newly-introduced lines only";
 
   let result: string;
@@ -251,6 +303,15 @@ export async function runFileCheck(filePath: string, flags: Record<string, strin
 
   const format = validateFormat(flags, ["markdown", "json", "sarif", "buddy", "agent"]);
   const findings = analyzeFileAtPath(content, resolved, undefined);
+  if (isCapturing()) {
+    captureSync({
+      filesScanned: 1,
+      findings: findings.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        owasp: f.rule.owasp, line: f.line, file: resolved,
+      })),
+    }, "file");
+  }
   let result: string;
   if (format === "sarif") {
     const sarif = await import("../tools/export-sarif.js");

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.110.0] - 2027-01-02
+
+### Added
+
+- Optional dashboard sync for CLI and MCP scans, enabled with `guardvibe login <key>`, `GUARDVIBE_API_KEY` or `GUARDVIBE_TOKEN`. Only scan metadata is sent, with relative file paths and automatically detected project, branch and commit.
+- `guardvibe whoami` and `guardvibe logout` to check or remove the saved key, and `--no-upload` to skip syncing a scan.
+- `--exclude` option for directory scans.
+
+### Fixed
+
+- `--help` now works with individual scan commands.
+- Directory scans accept `--format agent`.
+
 ## [3.109.1] - 2027-01-02
 
 ### Changed

@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { readFileSync, statSync } from "fs";
 import { extname, basename, resolve } from "path";
 import { analyzeCode } from "./check-code.js";
@@ -158,6 +159,25 @@ export function policyCheck(
     },
   };
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      pass: result.pass,
+      summary: result.summary,
+      findings: result.findings.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        file: f.filePath, line: f.line, controls: f.controls,
+        fix: f.rule.fix,
+      })),
+      exceptions: result.exceptions.map(f => ({
+        id: f.rule.id, name: f.rule.name, severity: f.rule.severity,
+        file: f.filePath, line: f.line, reason: f.exceptionReason,
+      })),
+    }, "policy-check"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       pass: result.pass,

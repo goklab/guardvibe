@@ -1,3 +1,4 @@
+import { failWithSync } from "../utils/sync-capture.js";
 /**
  * CLI: guardvibe doctor
  * Host hardening audit from terminal with host-specific remediation.
@@ -36,5 +37,5 @@ export async function runDoctor(args: string[]): Promise<void> {
   }
 
   const failOn = getStringFlag(flags, "fail-on") ?? "high";
-  if (shouldFail(result, failOn)) process.exit(1);
+  if (shouldFail(result, failOn)) await failWithSync();
 }

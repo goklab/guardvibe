@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "fs";
 import { basename, dirname, extname, join, relative, resolve } from "path";
 import { execFileSync } from "child_process";
@@ -272,6 +273,19 @@ export function scanSecrets(path: string, recursive: boolean = true, format: "ma
     });
   }
 
+  if (isCapturing()) {
+    try {
+      (() => {
+    const critCount = allFindings.filter(f => f.severity === "critical").length;
+    const highCount = allFindings.filter(f => f.severity === "high").length;
+    const medCount = allFindings.length - critCount - highCount;
+    captureSync({
+      summary: { total: allFindings.length, critical: critCount, high: highCount, medium: medCount, blocked: critCount > 0 || highCount > 0 },
+      findings: allFindings.map(f => ({ provider: f.provider, severity: f.severity, file: f.file, line: f.line, match: f.match, fix: f.fix, gitStatus: f.gitStatus })),
+    }, "scan-secrets"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     const critCount = allFindings.filter(f => f.severity === "critical").length;
     const highCount = allFindings.filter(f => f.severity === "high").length;

@@ -1,3 +1,4 @@
+import { isCapturing, captureSync } from "../utils/sync-capture.js";
 /**
  * Auth Coverage Map — enumerates Next.js App Router routes, parses middleware
  * matchers, detects auth guards, and produces a coverage report.
@@ -513,6 +514,24 @@ export function analyzeAuthCoverage(routeFiles: FileEntry[], middlewareContent: 
  * Format auth coverage report as markdown or JSON.
  */
 export function formatAuthCoverage(report: AuthCoverageReport, format: "markdown" | "json"): string {
+  if (isCapturing()) {
+    try {
+      (() => {
+    captureSync({
+      totalRoutes: report.totalRoutes,
+      protectedRoutes: report.protectedRoutes,
+      unprotectedRoutes: report.unprotectedRoutes,
+      middlewareCoveragePercent: report.middlewareCoveragePercent,
+      routes: report.routes.map(r => ({
+        urlPath: r.urlPath, method: r.method, hasAuthGuard: r.hasAuthGuard, middlewareCovered: r.middlewareCovered, protectionSource: r.protectionSource,
+      })),
+      unprotectedList: report.unprotectedList.map(r => ({
+        urlPath: r.urlPath, method: r.method, filePath: r.filePath,
+      })),
+    }, "auth-coverage"); return;
+  })();
+    } catch { /* Sync must not affect scanning. */ }
+  }
   if (format === "json") {
     return JSON.stringify({
       totalRoutes: report.totalRoutes,
