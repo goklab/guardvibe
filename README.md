@@ -81,6 +81,8 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.110.2** — Improved login prompt and messages. Updated scoring and lockfile checks.
+
 - **v3.110.1** — Improved rule precision; login and status output no longer show any part of the key
 
 - **v3.110.0** — Optional dashboard sync for CLI and MCP, login and logout commands, --exclude for directory scans

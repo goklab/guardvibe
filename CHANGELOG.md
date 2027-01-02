@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.110.2] - 2027-01-02
+
 ### Changed
-- Use a score based on severity counts with diminishing penalties, consistent across the CLI and dashboard.
-- Check dependency versions in lockfiles against installed package entries.
+- Improved login prompt and messages. Updated scoring and lockfile checks.
 
 ## [3.110.1] - 2027-01-02
 

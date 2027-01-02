@@ -5,18 +5,18 @@ Dashboard sync is off by default. Enable it once to send metadata from CLI and M
 ## Save a key once
 
 ```bash
-npx guardvibe@3.110.1 login <your-key>
-npx guardvibe@3.110.1 whoami
-npx guardvibe@3.110.1 scan .
+npx guardvibe@3.110.2 login
+npx guardvibe@3.110.2 whoami
+npx guardvibe@3.110.2 scan .
 ```
 
-To avoid putting the key in shell history, pass it through standard input:
+The login command prompts for your key and hides the input. You can also pass the key through standard input:
 
 ```bash
-npx guardvibe@3.110.1 login -
+npx guardvibe@3.110.2 login -
 ```
 
-The login command saves the key locally and makes no network requests. The key is never printed.
+The login command checks the key with the server before saving it locally. The full key is never printed.
 
 | System | Configuration file |
 |---|---|
@@ -26,7 +26,7 @@ The login command saves the key locally and makes no network requests. The key i
 
 On Linux and macOS the file is readable and writable only by its owner (mode 0600).
 
-Check the current setting with `guardvibe whoami` or `guardvibe login --status`. Both work offline.
+Check the current setting with `guardvibe whoami` or `guardvibe login --status`. When a key is set, these commands check the account online and show local settings if offline.
 Remove the saved key with `guardvibe logout`. If an environment variable is also set, unset it to stop syncing completely.
 
 ## Environment variables and CI
@@ -53,8 +53,8 @@ The output is written before syncing. If syncing fails or takes longer than thre
 The MCP server reads the same saved configuration, so no additional setup is needed after `login`:
 
 ```bash
-npx guardvibe@3.110.1 init claude
-npx guardvibe@3.110.1 init cursor
+npx guardvibe@3.110.2 init claude
+npx guardvibe@3.110.2 init cursor
 ```
 
 To configure it manually with an environment variable:
@@ -64,7 +64,7 @@ To configure it manually with an environment variable:
   "mcpServers": {
     "guardvibe": {
       "command": "npx",
-      "args": ["-y", "guardvibe@3.110.1"],
+      "args": ["-y", "guardvibe@3.110.2"],
       "env": {
         "GUARDVIBE_API_KEY": "<your-key>"
       }
@@ -107,7 +107,7 @@ jobs:
         env:
           GUARDVIBE_API_KEY: ${{ secrets.GUARDVIBE_API_KEY }}
           GUARDVIBE_PROJECT: ${{ github.event.repository.name }}
-        run: npx -y guardvibe@3.110.1 scan . --format json --fail-on critical
+        run: npx -y guardvibe@3.110.2 scan . --format json --fail-on critical
 ```
 
 The scan syncs before it exits, including when findings cause a non-zero exit code. Pull requests from forks do not receive repository secrets, so those scans run locally without syncing.
