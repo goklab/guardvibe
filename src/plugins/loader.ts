@@ -76,7 +76,6 @@ export function validatePlugin(raw: any): ValidationResult {
 const PLUGIN_PATTERNS = [
   /^guardvibe-rules-/,
   /^@guardvibe\/rules-/,
-  /^@guardvibe-pro\/rules-/,
 ];
 
 export function pluginsEnabled(): boolean {
@@ -112,7 +111,7 @@ function findPluginPackages(nodeModulesDir: string): string[] {
       continue;
     }
 
-    if (entry === "@guardvibe" || entry === "@guardvibe-pro") {
+    if (entry === "@guardvibe") {
       try {
         const scopedEntries = readdirSync(join(nodeModulesDir, entry));
         for (const scoped of scopedEntries) {

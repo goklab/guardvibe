@@ -1,7 +1,5 @@
 # Contributing to GuardVibe
 
-Thank you for your interest in GuardVibe.
-
 External code contributions are not accepted. Please report bugs and vulnerabilities as issues or security reports.
 
 All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

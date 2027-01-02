@@ -10,7 +10,7 @@ Extend GuardVibe with custom or community rule packs.
 npm install guardvibe-rules-awesome
 ```
 
-Plugin loading is opt-in. Set `GUARDVIBE_ALLOW_PLUGINS=1` before starting GuardVibe; packages matching `guardvibe-rules-*`, `@guardvibe/rules-*`, or `@guardvibe-pro/rules-*` are not imported automatically.
+Plugin loading is opt-in. Set `GUARDVIBE_ALLOW_PLUGINS=1` before starting GuardVibe; packages matching `guardvibe-rules-*` or `@guardvibe/rules-*` are not imported automatically.
 
 ### Writing a Plugin
 

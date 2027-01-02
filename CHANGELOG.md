@@ -183,7 +183,6 @@ CVE version-pin rule count 375 → 379.
 ### Fixed — auth-coverage matcher parser ReDoS
 
 - **`auth-coverage` matcher parser (`extractStringLiterals` and `parseMiddlewareMatchers`) no longer uses backtracking regular expressions.** String literals and string matchers are now scanned in linear time, so very long inputs with unterminated quotes or repeated escapes can no longer cause excessive CPU usage. Matching behavior is unchanged. Regression tests cover adversarial inputs of 100,000+ characters.
-- Credit: **F1Security Team HLML (@HLMLSAMDO)** for reporting the issue.
 
 ## [3.99.0] - 2026-12-23
 
@@ -1214,16 +1213,16 @@ Gate green (build / lint / test / self-audit PASS / A / 0).
 
 ## [3.13.0] - 2026-06-07
 
-### Added — Season 3 S3-3: PR-native, author-independent review (441 rules / 37 tools)
+### Added — S3-3: PR-native, author-independent review (441 rules / 37 tools)
 - **`guardvibe ci github --pr`** generates a `.github/workflows/guardvibe-pr-review.yml` that, on every pull request, runs a **diff-aware** scan (only the issues the PR newly introduced) and posts them as **inline review comments** on the exact file + line — the moat made visible where AI-written code lands: whole-repo aware, independent of the author, in the loop.
 - Uses `actions/github-script` to create the PR review (no extra runtime dependency), with `pull-requests: write` and a graceful fallback to a summary comment if inline review can't be posted. Pinned + auto-upgraded like the existing scan workflow.
-- Completes Season 3 (S3-1 autonomous/prioritized intel, S3-2 proof-carrying fixes, S3-3 PR-native review). New exported `buildGithubPrReviewWorkflow`; 6 tests. No rule or tool changes (441 / 37).
+- Completes S3-1 autonomous/prioritized intel, S3-2 proof-carrying fixes, S3-3 PR-native review. New exported `buildGithubPrReviewWorkflow`; 6 tests. No rule or tool changes (441 / 37).
 
 Gate green (build / lint / test / self-audit PASS / A / 0).
 
 ## [3.12.0] - 2026-06-07
 
-### Added — Season 3 S3-2: proof-carrying fixes (441 rules / 37 tools)
+### Added — S3-2: proof-carrying fixes (441 rules / 37 tools)
 - **`secure_this` now returns a `proofTest`** when it applies fixes — a runnable regression test that proves the resolved findings stay fixed, using GuardVibe's deterministic scan as the oracle: it **fails on the vulnerable code and passes on the fixed code**. It's an honest scan-based proof (not an exploit test), and a real CI regression guard: drop it in the suite and the build breaks if the vuln is reintroduced.
 - **CLI:** `guardvibe secure-this <file>` shows the proof test in markdown; `--emit-proof [path]` writes it (default `<file>.guardvibe.test.ts`). **MCP:** the `secure_this` result carries `proofTest` so agents can drop it into the project.
 - Generated only when fixes were applied (nothing to prove for already-clean or non-auto-fixable code). New `node:test`-based template; 4 new tests. No rule or tool changes (441 / 37).
@@ -1241,7 +1240,7 @@ Gate green (build / lint / test / self-audit PASS / A / 0).
 
 ## [3.10.0] - 2026-06-07
 
-### Added — Season 3 S3-1: autonomous, prioritized threat intel (441 rules / 37 tools)
+### Added — S3-1: autonomous, prioritized threat intel (441 rules / 37 tools)
 - **`npm run intel --scaffold`** now drafts a review-ready `cve-versions.ts` rule object **and** a version-range test stub for each uncovered advisory — turning "here's a gap" into "here's a rule + test to review." Drafts are printed only; nothing is auto-committed (the standing rule: never auto-commit untested rules).
 - **CISA KEV prioritization:** the intel gap report cross-references the CISA Known-Exploited-Vulnerabilities catalog and surfaces actively-exploited CVEs first (🔥 marker), so what's being exploited in the wild — past your model's training cutoff — rises to the top. Degrades gracefully if the catalog is unreachable.
 - New tested module `src/lib/cve-scaffold.ts`: `versionRangeRegex(introduced, fixed)` generalizes the hand-rolled 0-FP semver→regex work (single version / patch-range / minor-range / from-zero), and `scaffoldCveRule` emits the rule + test. Exact/`=` pins by default (a caret/tilde that resolves to the fix is left for the reviewer). The intel report (and `--json`) now also carries each gap's package + affected/fixed range + `kev` flag.
