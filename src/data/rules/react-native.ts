@@ -43,7 +43,7 @@ export const reactNativeRules: SecurityRule[] = [
     severity: "critical",
     owasp: "A07:2025 Sensitive Data Exposure",
     description: "Hardcoded secrets, API keys, or tokens in eas.json or eas.config. These end up in version control.",
-    pattern: /(?:"env"|env\s*:\s*\{)[\s\S]{0,300}?(?:SECRET|TOKEN|API_KEY|PASSWORD|PRIVATE)(?:\s*["'])?\s*[:=]\s*["'][^"']{8,}["']/gi,
+    pattern: /(?:(?:"env"|'env')\s*:\s*\{|\benv\s*:\s*\{)[^{}]{0,300}?(?:SECRET|TOKEN|API_KEY|PASSWORD|PRIVATE)(?:\s*["'])?\s*[:=]\s*["'][^"']{8,}["']/gi,
     languages: ["json", "javascript", "typescript"],
     fix: "Use EAS Secrets (eas secret:create) instead of hardcoding in eas.json.",
     fixCode: '# Set secrets via EAS CLI\neas secret:create --name API_KEY --value "your-key" --scope project\n\n# Reference in eas.json\n{ "build": { "production": { "env": { "API_KEY": "eas-secret" } } } }',

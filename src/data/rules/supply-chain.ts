@@ -179,10 +179,9 @@ export const supplyChainRules: SecurityRule[] = [
     name: "Dependency Confusion Risk — Unscoped Internal Package Name",
     severity: "high",
     owasp: "A03:2025 Software Supply Chain Failures",
-    description:
-      'Package dependency uses common internal naming patterns (e.g., prefixed with "internal-", "company-", "app-") without an npm scope (@org/). Unscoped packages with internal-sounding names are prime targets for dependency confusion attacks — an attacker publishes a higher-versioned package with the same name on the public registry.',
+    description: 'Package dependency uses a clearly internal naming pattern (e.g., prefixed with "internal-", "company-", "private-" or ending in "-internal") without an npm scope (@org/). Unscoped packages with internal-sounding names are targets for dependency confusion attacks: an attacker publishes a higher-versioned package with the same name on the public registry.',
     pattern:
-      /"(?:internal-|company-|corp-|private-|infra-|platform-|service-|lib-|shared-|common-|core-|base-|app-|org-|team-|dept-)[a-z0-9-]+":\s*"[\^~]?\d/g,
+      /"(?:(?:internal-|company-|corp-|private-|proprietary-|inhouse-|in-house-)[a-z0-9-]+|[a-z0-9]+(?:-[a-z0-9]+)*-(?:internal|private)(?:-[a-z0-9-]+)?)":\s*"[\^~]?\d/g,
     languages: ["json"],
     fix: "Use npm scopes (@your-org/package-name) for all internal packages. Configure .npmrc to route your scope to your private registry.",
     fixCode:

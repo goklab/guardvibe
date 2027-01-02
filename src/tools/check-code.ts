@@ -9,6 +9,7 @@ import { looksMinified } from "../utils/constants.js";
 import { isPublicFilePath, isPublicHttpPath, routePathFromMatch } from "../utils/public-routes.js";
 import { paramReachesSink, bolaOwnershipGuarded, bolaMutationGuarded, regexpArgIsConstant } from "./ast-engine.js";
 import { handlerBodyHasAuth } from "./auth-snippet.js";
+import { PrecisionContext, isTestPath } from "../data/rules/precision.js";
 
 export interface Finding {
   rule: SecurityRule;
@@ -335,6 +336,12 @@ const LEGITIMATE_PREFIXED_PACKAGES = new Set([
   "simple-html-tokenizer", "simple-ast",
 ]);
 
+const PRECISION_RULES = new Set(["VG010", "VG123", "VG070", "VG141", "VG441", "VG703", "VG966"]);
+const TEST_CODE_RULES = new Set([
+  "VG070", "VG141", "VG441", "VG966", "VG123",
+  "VG153", "VG409", "VG955",
+]);
+
 function isLegitimatePackage(name: string): boolean {
   return LEGITIMATE_PREFIXED_PACKAGES.has(name);
 }
@@ -462,6 +469,7 @@ export function analyzeCode(
   const blockCommentLines = usesCStyleBlockComments && code.includes("/*") ? computeBlockCommentLines(code) : null;
 
   const effectiveRules = rules ?? owaspRules;
+  const precision = new PrecisionContext(code, language, filePath, configDir);
 
   for (const rule of effectiveRules) {
     if (!rule.languages.includes(language)) continue;
@@ -1471,11 +1479,26 @@ export function analyzeCode(
         }
       }
 
+      let findingRule = effectiveRule;
+      if (PRECISION_RULES.has(rule.id)) {
+        const result = precision.evaluate(rule.id, match.index, match[0]);
+        if (result === "skip") continue;
+        if (result === "low" && !config.rules.severity[rule.id]) {
+          findingRule = { ...effectiveRule, severity: "low" as const };
+        }
+      }
+      // Lower the severity of ordinary code issues in test files by one level.
+      // Credentials, dependencies, and explicit user overrides keep their severity.
+      if (!config.rules.severity[rule.id] && TEST_CODE_RULES.has(rule.id) && isTestPath(filePath)) {
+        const lower = { critical: "high", high: "medium", medium: "low", low: "low", info: "info" } as const;
+        findingRule = { ...findingRule, severity: lower[findingRule.severity as keyof typeof lower] };
+      }
+
       findings.push({
-        rule: effectiveRule,
+        rule: findingRule,
         match: match[0].substring(0, 80),
         line: lineNumber,
-        confidence: calculateConfidence(effectiveRule, match[0], lineNumber, lines, filePath),
+        confidence: calculateConfidence(findingRule, match[0], lineNumber, lines, filePath),
       });
     }
   }
