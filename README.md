@@ -161,10 +161,12 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |
 | [Security policy](https://github.com/goklab/guardvibe/blob/main/SECURITY.md) | How to report vulnerabilities |
-| [Contributing](https://github.com/goklab/guardvibe/blob/main/CONTRIBUTING.md) | Development setup, new rules, and pull requests |
+| [Contributing](https://github.com/goklab/guardvibe/blob/main/CONTRIBUTING.md) | Development setup and project guidelines |
 | [Code of Conduct](https://github.com/goklab/guardvibe/blob/main/CODE_OF_CONDUCT.md) | Community standards |
 | [Discussions](https://github.com/goklab/guardvibe/discussions) | Questions and ideas |
 | [Vibe coding security guide](https://www.guardvibe.dev/vibe-coding-security) | Risks mapped to OWASP, a stage-by-stage checklist and how tools compare, plus a [printable checklist](https://www.guardvibe.dev/vibe-coding-security-checklist) |
+
+External code contributions are not accepted. Please report bugs and vulnerabilities as issues or security reports.
 
 ## Security
 

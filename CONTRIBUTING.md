@@ -1,6 +1,8 @@
 # Contributing to GuardVibe
 
-Thank you for your interest in contributing to GuardVibe. This guide covers everything you need to get started.
+Thank you for your interest in GuardVibe.
+
+External code contributions are not accepted. Please report bugs and vulnerabilities as issues or security reports.
 
 All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -8,7 +10,7 @@ All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md
 
 - Ask usage questions and propose general ideas in [GitHub Discussions](https://github.com/goklab/guardvibe/discussions).
 - Search [existing issues](https://github.com/goklab/guardvibe/issues) before opening a [bug report or feature request](https://github.com/goklab/guardvibe/issues/new/choose).
-- For larger changes, open an issue or discussion first so we can agree on the approach.
+- Suggest larger changes in an issue or discussion.
 
 ## Development Setup
 
@@ -127,14 +129,6 @@ export default plugin;
 ```
 
 Plugins can also export custom `tools` (implementing `GuardVibeTool`). Name your package `guardvibe-rules-<name>` and start GuardVibe with `GUARDVIBE_ALLOW_PLUGINS=1` to load it.
-
-## Pull Request Guidelines
-
-1. **One concern per PR.** Don't mix rule additions with refactors.
-2. **All tests must pass.** Run `npm run build`, `npm run lint` and `npm test` before submitting.
-3. **Include fixCode.** Every new rule should have a secure code example.
-4. **Describe the threat.** PR description should explain what vulnerability the rule detects and a real-world scenario.
-5. **No breaking changes** to the `SecurityRule` interface without discussion in an issue first.
 
 ## Code Style
 
