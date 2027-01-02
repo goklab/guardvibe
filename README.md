@@ -81,6 +81,8 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.110.1** — Hide saved keys completely in login and status output
+
 - **v3.110.0** — Optional dashboard sync for CLI and MCP, login and logout commands, --exclude for directory scans
 - **v3.109.1** — Internal refactor of SARIF reporting; documentation updates.
 - **v3.109.0** — Exact-version malware IOCs for four trojanized MCP server forks (mcp-sequential-thinking-kit, mcp-memory-kit, mcp-everything-kit, mcp-filesystem-kit) and mcp-usdt-invoice

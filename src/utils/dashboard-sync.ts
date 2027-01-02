@@ -70,10 +70,6 @@ export function validKeyFormat(key: string): boolean {
   return /^[A-Za-z0-9._~+/=-]{12,4096}$/.test(key);
 }
 
-export function maskKey(key: string): string {
-  return "****" + key.slice(-4);
-}
-
 export function saveCredential(key: string, project?: string): string {
   const path = syncConfigPath();
   const dir = dirname(path);

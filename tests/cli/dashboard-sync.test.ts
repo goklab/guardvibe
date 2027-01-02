@@ -174,7 +174,8 @@ describe("Optional dashboard sync", () => {
     const login = cli(["login", "-", "--project", "saved-project"], {}, repo, KEY + NL);
     assert.equal(login.status, 0, login.stderr);
     assert.ok(!login.stdout.includes(KEY));
-    assert.match(login.stdout, /7890/);
+    assert.ok(!login.stdout.includes("7890"));
+    assert.ok(!login.stderr.includes(KEY));
     if (process.platform !== "win32") assert.equal(statSync(configPath()).mode & 0o777, 0o600);
     const who = cli(["whoami"]);
     assert.equal(who.status, 0);

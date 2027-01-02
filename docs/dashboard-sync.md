@@ -5,18 +5,18 @@ Dashboard sync is off by default. Enable it once to send metadata from CLI and M
 ## Save a key once
 
 ```bash
-npx guardvibe@3.110.0 login <your-key>
-npx guardvibe@3.110.0 whoami
-npx guardvibe@3.110.0 scan .
+npx guardvibe@3.110.1 login <your-key>
+npx guardvibe@3.110.1 whoami
+npx guardvibe@3.110.1 scan .
 ```
 
 To avoid putting the key in shell history, pass it through standard input:
 
 ```bash
-npx guardvibe@3.110.0 login -
+npx guardvibe@3.110.1 login -
 ```
 
-The login command saves the key locally and makes no network requests. Only a masked version of the key is printed.
+The login command saves the key locally and makes no network requests. The key is never printed.
 
 | System | Configuration file |
 |---|---|
@@ -53,8 +53,8 @@ The output is written before syncing. If syncing fails or takes longer than thre
 The MCP server reads the same saved configuration, so no additional setup is needed after `login`:
 
 ```bash
-npx guardvibe@3.110.0 init claude
-npx guardvibe@3.110.0 init cursor
+npx guardvibe@3.110.1 init claude
+npx guardvibe@3.110.1 init cursor
 ```
 
 To configure it manually with an environment variable:
@@ -64,7 +64,7 @@ To configure it manually with an environment variable:
   "mcpServers": {
     "guardvibe": {
       "command": "npx",
-      "args": ["-y", "guardvibe@3.110.0"],
+      "args": ["-y", "guardvibe@3.110.1"],
       "env": {
         "GUARDVIBE_API_KEY": "<your-key>"
       }
@@ -107,7 +107,7 @@ jobs:
         env:
           GUARDVIBE_API_KEY: ${{ secrets.GUARDVIBE_API_KEY }}
           GUARDVIBE_PROJECT: ${{ github.event.repository.name }}
-        run: npx -y guardvibe@3.110.0 scan . --format json --fail-on critical
+        run: npx -y guardvibe@3.110.1 scan . --format json --fail-on critical
 ```
 
 The scan syncs before it exits, including when findings cause a non-zero exit code. Pull requests from forks do not receive repository secrets, so those scans run locally without syncing.

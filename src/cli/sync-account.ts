@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
-  maskKey, removeCredential, resolveCredential, saveCredential,
+  removeCredential, resolveCredential, saveCredential,
   syncConfigPath, validKeyFormat,
 } from "../utils/dashboard-sync.js";
 import { parseArgs, getStringFlag } from "./args.js";
@@ -13,7 +13,7 @@ function status(): void {
   }
   const source = credential.source === "config" ? syncConfigPath() : credential.source;
   console.log("Dashboard sync is on.");
-  console.log("Key: " + maskKey(credential.key));
+  console.log("Key: ****");
   console.log("Source: " + source);
 }
 
@@ -37,7 +37,7 @@ export function runLogin(args: string[]): void {
   try {
     const project = getStringFlag(flags, "project")?.trim();
     const path = saveCredential(key, project || undefined);
-    console.log("Saved key " + maskKey(key) + " to " + path);
+    console.log("Saved key to " + path);
     console.log("Scan metadata will now sync to the dashboard automatically.");
     const active = resolveCredential();
     if (active && active.source !== "config") {

@@ -1,6 +1,6 @@
 {
   "name": "guardvibe",
-  "version": "3.110.0",
+  "version": "3.110.1",
   "mcpName": "io.github.goklab/guardvibe",
   "description": "Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex. 782 rules, 39 tools, CLI and doctor. 391 CVE rules refreshed daily from GHSA, OSV and CISA KEV. Runs locally.",
   "type": "module",

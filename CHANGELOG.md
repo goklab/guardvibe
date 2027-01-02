@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.110.1] - 2027-01-02
+
+### Changed
+
+- Login and status commands no longer print any part of the saved key.
+
+
 ## [3.110.0] - 2027-01-02
 
 ### Added
