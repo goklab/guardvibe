@@ -18,7 +18,7 @@
 
 <p align="center">
   <b>Vibe coding security scanner and MCP server for Claude Code, Cursor and Codex.</b><br>
-  777 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded by default. GuardVibe checks npm for updates and makes public CVE/advisory and package-registry lookups. Only the optional deep scan sends code to an LLM provider, and only if you configure an API key. See the <a href="https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model">security model</a> for details.
+  782 rules, 39 tools, daily CVE intel beyond your model's training cutoff, whole-repo scanning, and secure_prompt checks before code generation. Runs locally; your code is not uploaded by default. GuardVibe checks npm for updates and makes public CVE/advisory and package-registry lookups. Only the optional deep scan sends code to an LLM provider, and only if you configure an API key. See the <a href="https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model">security model</a> for details.
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commi
 - **🔍 An independent second pair of eyes.** The thing that wrote the code can't review itself. GuardVibe is the outside checker on AI-written code — in the loop *while* your AI codes (real-time edit hook), not after.
 - **⬅️ NEW: Starts before the first line of code.** Most scanners, including your agent reviewing itself, run *after* the code exists. [`secure_prompt`](https://github.com/goklab/guardvibe/blob/main/docs/tools.md#prompt-level-security-shift-left) acts *before*: it analyzes the coding prompt itself, detects the stack and attack surfaces it implies, and embeds severity-ranked GuardVibe requirements into the prompt your AI executes. This helps reduce common security issues before code is written. Deterministic, zero LLM calls — and if the prompt is already secure, it passes through untouched.
 
-**The security MCP built for vibe coding.** 777 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
+**The security MCP built for vibe coding.** 782 security rules, 39 tools covering the entire AI-generated code journey — from the prompt itself to production deployment.
 
 Works with **Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf**, and any MCP-compatible coding agent.
 
@@ -65,7 +65,7 @@ Works with **Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf
 
 Most security tools are built for enterprise security teams. GuardVibe is built for **you** — the developer using AI to build and ship web apps fast.
 
-- **777 security rules, 39 tools** purpose-built for the stacks AI agents generate
+- **782 security rules, 39 tools** purpose-built for the stacks AI agents generate
 - **Zero setup friction** — `npx guardvibe` and you're scanning
 - **No account required** — runs locally, no API keys needed for standard scans, no GuardVibe cloud; your code is not uploaded unless you use the optional deep scan ([network use](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md#security-model))
 - **Understands your stack** — not generic SAST, but rules that know Next.js, Supabase, Stripe, Clerk, and the tools you actually use
@@ -81,9 +81,9 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.109.0** — Exact-version malware IOCs for four trojanized MCP server forks (mcp-sequential-thinking-kit, mcp-memory-kit, mcp-everything-kit, mcp-filesystem-kit) and mcp-usdt-invoice
 - **v3.108.0** — Exact-version malware IOCs for @dforge-core/dforge-mcp, gadgethumans-mcp, @ironwallet/mcp-server, sanka-baileyss and @oneprolabs/hyperbdr-workflow
 - **v3.107.0** — Vite+ code execution, ws and js-yaml denial of service, HTML Minifier template injection, and an exact-version malware IOC for @senpi/runtime
-- **v3.106.0** — Brotli decoder exposure in Bun, code-server and Xum, Cube database driver SQL injection, and node-tar memory disclosure and extraction crash
 
 New CVE rules ship almost every day. Full history: [CHANGELOG.md](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) · [Releases](https://github.com/goklab/guardvibe/releases)
 
@@ -102,7 +102,7 @@ GuardVibe is purpose-built for the AI coding workflow. Traditional tools are exc
 | CVE version detection | 391 packages, refreshed daily | Common in dependency scanners |
 | Compliance mapping (SOC2, PCI-DSS, HIPAA) | Built-in (mapping only, not a certification) | Varies by tool |
 | SARIF CI/CD export | Yes | Common |
-| Rule count | 777 (focused, 68 AI-native) | Varies by tool |
+| Rule count | 782 (focused, 68 AI-native) | Varies by tool |
 
 Capabilities of other tools change over time; check each tool's current documentation.
 
@@ -110,7 +110,7 @@ Capabilities of other tools change over time; check each tool's current document
 
 **When to use traditional tools:** You need deep AST analysis, enterprise dashboards, org-wide policy enforcement, or coverage across hundreds of languages.
 
-## Security Rules (777 rules across 25 modules)
+## Security Rules (782 rules across 25 modules)
 
 The full breakdown by category. What each area covers in depth: **[Rules & coverage →](https://github.com/goklab/guardvibe/blob/main/docs/rules.md)**
 
@@ -134,7 +134,7 @@ The full breakdown by category. What each area covers in depth: **[Rules & cover
 | CVE Version Intelligence | 391 | Known vulnerable versions in package.json — incl. Vite dev-server cmd injection (CVE-2024-52011), React Router 7 cluster (CVE-2026-33245/42211/42342), DOMPurify XSS (CVE-2026-47423), Better Auth bypass (CVE-2026-45340), Axios supply-chain backdoor |
 | Shell / Bash | 5 | Pipe to bash, chmod 777, rm -rf, sudo password |
 | SQL | 4 | DROP/DELETE without WHERE, stacked queries, GRANT ALL |
-| Supply Chain | 30 | Malicious install scripts, lockfile integrity, dependency confusion, typosquat detection |
+| Supply Chain | 35 | Malicious install scripts, lockfile integrity, dependency confusion, typosquat detection |
 | Go | 6 | SQL injection, command injection, template escaping |
 | Dockerfile | 7 | Root user, secrets in ENV, untagged images, non-root user |
 | CI/CD (GitHub Actions) | 8 | Secrets interpolation, unpinned actions, write-all permissions |
@@ -156,7 +156,7 @@ Every command and option (`scan`, `check`, `diff`, `audit`, `secure-this`, `doct
 |-------|---------------|
 | [Platform setup](https://github.com/goklab/guardvibe/blob/main/docs/platforms.md) | Claude Code, Cursor, Gemini CLI, Codex, VS Code (Copilot), Windsurf, all platforms at once, pre-commit hook, CI/CD (GitHub Actions) |
 | [MCP tools & CLI](https://github.com/goklab/guardvibe/blob/main/docs/tools.md) | All 39 MCP tools, slopsquat / hallucinated-package detection, CLI commands & options, prompt-level security (shift left) with `secure_prompt` |
-| [Rules & coverage](https://github.com/goklab/guardvibe/blob/main/docs/rules.md) | What GuardVibe scans, 777 rules across 25 modules, how it works, performance, GuardVibe scans itself |
+| [Rules & coverage](https://github.com/goklab/guardvibe/blob/main/docs/rules.md) | What GuardVibe scans, 782 rules across 25 modules, how it works, performance, GuardVibe scans itself |
 | [Plugin system](https://github.com/goklab/guardvibe/blob/main/docs/plugins.md) | Writing a plugin, plugin rule schema, loading plugins |
 | [Configuration](https://github.com/goklab/guardvibe/blob/main/docs/configuration.md) | `.guardviberc` reference, inline suppression, troubleshooting, security model |
 | [Changelog](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) | Release history |

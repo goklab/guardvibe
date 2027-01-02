@@ -447,4 +447,79 @@ export const supplyChainRules: SecurityRule[] = [
       "// package.json\n// Remove the affected @oneprolabs/hyperbdr-workflow release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
     compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
   },
+  {
+    id: "VG1427",
+    name: "mcp-sequential-thinking-kit Malicious npm Package (GHSA-qq8q-36mc-3f3r)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-qq8q-36mc-3f3r, published on 2026-12-29, classifies two exact versions of the npm package mcp-sequential-thinking-kit as malicious. Any host where an affected version was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-qq8q-36mc-3f3r. This rule matches only the exact package name and the exact listed malicious versions (1.0.1, 1.0.2) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])mcp-sequential-thinking-kit["']\s*:\s*["'](?:=\s*)?(?:1\.0\.1|1\.0\.2)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])mcp-sequential-thinking-kit["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.1|1\.0\.2)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])mcp-sequential-thinking-kit@(?:1\.0\.1|1\.0\.2)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-sequential-thinking-kit["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.1|1\.0\.2)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-sequential-thinking-kit@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.1|1\.0\.2)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove mcp-sequential-thinking-kit versions 1.0.1 and 1.0.2 from all package manifests, lockfiles and deployed environments. Do not reinstall these releases. Rotate credentials, keys and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-qq8q-36mc-3f3r.",
+    fixCode:
+      "// package.json\n// Remove the affected mcp-sequential-thinking-kit release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1428",
+    name: "mcp-memory-kit Malicious npm Package (GHSA-qhwv-jrh8-jwv4)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-qhwv-jrh8-jwv4, published on 2026-12-29, classifies two exact versions of the npm package mcp-memory-kit as malicious. Any host where an affected version was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-qhwv-jrh8-jwv4. This rule matches only the exact package name and the exact listed malicious versions (1.0.0, 1.0.2) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])mcp-memory-kit["']\s*:\s*["'](?:=\s*)?(?:1\.0\.0|1\.0\.2)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])mcp-memory-kit["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.0|1\.0\.2)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])mcp-memory-kit@(?:1\.0\.0|1\.0\.2)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-memory-kit["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.0|1\.0\.2)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-memory-kit@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.0|1\.0\.2)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove mcp-memory-kit versions 1.0.0 and 1.0.2 from all package manifests, lockfiles and deployed environments. Do not reinstall these releases. Rotate credentials, keys and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-qhwv-jrh8-jwv4.",
+    fixCode:
+      "// package.json\n// Remove the affected mcp-memory-kit release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1429",
+    name: "mcp-everything-kit Malicious npm Package (GHSA-3qhx-g8wc-22mc)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-3qhx-g8wc-22mc, published on 2026-12-29, classifies three exact versions of the npm package mcp-everything-kit as malicious. Any host where an affected version was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-3qhx-g8wc-22mc. This rule matches only the exact package name and the exact listed malicious versions (1.0.0, 1.0.1, 1.0.2) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])mcp-everything-kit["']\s*:\s*["'](?:=\s*)?(?:1\.0\.0|1\.0\.1|1\.0\.2)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])mcp-everything-kit["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.0|1\.0\.1|1\.0\.2)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])mcp-everything-kit@(?:1\.0\.0|1\.0\.1|1\.0\.2)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-everything-kit["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.0|1\.0\.1|1\.0\.2)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-everything-kit@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.0|1\.0\.1|1\.0\.2)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove mcp-everything-kit versions 1.0.0, 1.0.1 and 1.0.2 from all package manifests, lockfiles and deployed environments. Do not reinstall these releases. Rotate credentials, keys and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-3qhx-g8wc-22mc.",
+    fixCode:
+      "// package.json\n// Remove the affected mcp-everything-kit release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1430",
+    name: "mcp-filesystem-kit Malicious npm Package (GHSA-966c-2xp8-w984)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-966c-2xp8-w984, published on 2026-12-29, classifies version 1.0.2 of the npm package mcp-filesystem-kit as malicious. Any host where version 1.0.2 was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-966c-2xp8-w984. This rule matches only the exact package name and the exact listed malicious versions (1.0.2) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])mcp-filesystem-kit["']\s*:\s*["'](?:=\s*)?(?:1\.0\.2)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])mcp-filesystem-kit["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.2)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])mcp-filesystem-kit@(?:1\.0\.2)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-filesystem-kit["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.2)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-filesystem-kit@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.2)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove mcp-filesystem-kit version 1.0.2 from all package manifests, lockfiles and deployed environments. Do not reinstall this release. Rotate credentials, keys and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-966c-2xp8-w984.",
+    fixCode:
+      "// package.json\n// Remove the affected mcp-filesystem-kit release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
+  {
+    id: "VG1431",
+    name: "mcp-usdt-invoice Malicious npm Package (GHSA-87f7-68j2-gv7m)",
+    severity: "critical",
+    owasp: "A03:2025 Software Supply Chain Failures",
+    description:
+      "The official GitHub Security Advisory GHSA-87f7-68j2-gv7m, published on 2026-12-31, classifies version 1.0.0 of the npm package mcp-usdt-invoice as malicious. Any host where version 1.0.0 was installed or used should be treated as compromised. Source: https://github.com/advisories/GHSA-87f7-68j2-gv7m. This rule matches only the exact package name and the exact listed malicious versions (1.0.0) in package.json, package-lock.json, pnpm-lock.yaml and yarn.lock.",
+    pattern:
+      /(?:["'](?<![A-Za-z0-9_@.-])mcp-usdt-invoice["']\s*:\s*["'](?:=\s*)?(?:1\.0\.0)["']|(?:node_modules\/|["'])(?<![A-Za-z0-9_@.-])mcp-usdt-invoice["']\s*:\s*\{\s*"version"\s*:\s*"(?:1\.0\.0)"|(?:^|[\s'"]|^\/|(?<=[ \t'"]\/))(?<![A-Za-z0-9_@.-])mcp-usdt-invoice@(?:1\.0\.0)(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-usdt-invoice["']?\s*:[ \t]*\r?\n[ \t]+(?:specifier:[^\n]*\r?\n[ \t]+)?version:[ \t]*["']?(?:1\.0\.0)["']?(?![0-9A-Za-z.+_-])|["']?(?<![A-Za-z0-9_@.-])mcp-usdt-invoice@(?:npm:)?[^\s"',:]+["']?(?:,[^\n]+)?:\r?\n[ \t]+version(?::[ \t]*|[ \t]+)"?(?:1\.0\.0)"?(?![0-9A-Za-z.+_-]))/gm,
+    languages: ["json", "yaml", "lockfile"],
+    fix: "Remove mcp-usdt-invoice version 1.0.0 from all package manifests, lockfiles and deployed environments. Do not reinstall this release. Rotate credentials, keys and secrets exposed on hosts where the malicious release was installed or executed. See GHSA-87f7-68j2-gv7m.",
+    fixCode:
+      "// package.json\n// Remove the affected mcp-usdt-invoice release\n// Rebuild package-lock.json, pnpm-lock.yaml or yarn.lock and rotate exposed secrets",
+    compliance: ["SOC2:CC6.1", "SOC2:CC7.1", "PCI-DSS:Req6.2"],
+  },
 ];

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.109.0] - 2027-01-02
+
+### Added — 5 rules from daily intel (777 → 782 rules)
+
+- **VG1427 — mcp-sequential-thinking-kit** (`GHSA-qq8q-36mc-3f3r`, critical). Malware IOC for 2 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 27 tests.
+- **VG1428 — mcp-memory-kit** (`GHSA-qhwv-jrh8-jwv4`, critical). Malware IOC for 2 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 27 tests.
+- **VG1429 — mcp-everything-kit** (`GHSA-3qhx-g8wc-22mc`, critical). Malware IOC for 3 exact versions across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 28 tests.
+- **VG1430 — mcp-filesystem-kit** (`GHSA-966c-2xp8-w984`, critical). Malware IOC for exact version 1.0.2 across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 26 tests.
+- **VG1431 — mcp-usdt-invoice** (`GHSA-87f7-68j2-gv7m`, critical). Malware IOC for exact version 1.0.0 across package.json, package-lock.json, pnpm-lock.yaml and yarn.lock. 26 tests.
+
+CVE version-pin rule count unchanged at 391.
+
+### Changed
+
+- Normalized the package repository and homepage metadata in package.json.
+
 ## [3.108.0] - 2027-01-01
 
 ### Added — 5 rules from daily intel (772 → 777 rules)
