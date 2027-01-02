@@ -8,7 +8,7 @@ import { resolve, extname, basename, join, dirname } from "path";
 import { parseArgs, shouldFail, validateFormat, getOutputPath, getStringFlag } from "./args.js";
 import { securityBanner } from "../utils/banner.js";
 import { resolveContainedFile } from "../utils/safe-path.js";
-import type { SarifFinding } from "../tools/export-sarif.js";
+import type { SarifEntry } from "../tools/export-sarif.js";
 
 function safeWriteOutput(outputFile: string, result: string): void {
   const dir = dirname(outputFile);
@@ -30,9 +30,11 @@ export async function runStagedScan(flags: Record<string, string | true>): Promi
   const format = validateFormat(flags, ["markdown", "json", "sarif"]);
   const outputFile = getOutputPath(flags);
 
-  const { scanStaged } = await import("../tools/scan-staged.js");
-  const stagedFormat = format === "sarif" || format === "json" ? format : "markdown";
-  const result = scanStaged(process.cwd(), stagedFormat, undefined, { diffAware: flags["all-lines"] !== true });
+  const stagedScanner = await import("../tools/scan-staged.js");
+  const stagedFormat = format === "markdown" ? "markdown" : format === "json" ? "json" : "sarif";
+  const result = stagedScanner.scanStaged(process.cwd(), stagedFormat, undefined, {
+    diffAware: flags["all-lines"] !== true,
+  });
 
   if (outputFile) {
     safeWriteOutput(outputFile, result);
@@ -41,8 +43,8 @@ export async function runStagedScan(flags: Record<string, string | true>): Promi
   }
 
   // Default to gating on critical — this path is a commit/CI gate, not a report.
-  const failOn = getStringFlag(flags, "fail-on") ?? "critical";
-  if (shouldFail(result, failOn)) process.exitCode = 1;
+  const gateLevel = getStringFlag(flags, "fail-on") ?? "critical";
+  if (shouldFail(result, gateLevel)) process.exitCode = 1;
 }
 
 export async function runScan(): Promise<void> {
@@ -83,8 +85,8 @@ export async function runDirectoryScan(targetPath: string, flags: Record<string,
   }
 
   // Default gate matches --help and `check` / `scan --staged`: critical findings exit 1.
-  const failOn = getStringFlag(flags, "fail-on") ?? "critical";
-  if (shouldFail(result, failOn)) process.exitCode = 1;
+  const gateLevel = getStringFlag(flags, "fail-on") ?? "critical";
+  if (shouldFail(result, gateLevel)) process.exitCode = 1;
 }
 
 export async function runDiffScan(requestedBase: string | undefined, flags: Record<string, string | true>): Promise<void> {
@@ -93,7 +95,9 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
   const { EXTENSION_MAP, CONFIG_FILE_MAP } = await import("../utils/constants.js");
   const { getAddedLinesForDiff, filterToAddedLines, resolveGitBase } = await import("../tools/diff-aware.js");
 
-  const format = validateFormat(flags, ["markdown", "json", "sarif"]);
+  const diffFormats = ["markdown", "json", "sarif"] as const;
+  const format = validateFormat(flags, [...diffFormats]);
+  const wantsSarif = format === "sarif";
   const outputFile = getOutputPath(flags);
   const root = resolve(".");
 
@@ -111,19 +115,23 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
 
   let changedFiles: string[];
   try {
-    const output = execFileSync("git", ["diff", "--name-only", "-z", "--diff-filter=ACMR", "--end-of-options", base], { cwd: root, encoding: "utf-8" });
-    changedFiles = output.split("\0").filter(Boolean);
+    const listed = execFileSync(
+      "git",
+      ["diff", "--name-only", "-z", "--diff-filter=ACMR", "--end-of-options", base],
+      { cwd: root, encoding: "utf-8" },
+    );
+    changedFiles = listed.split("\0").filter((name) => name.length > 0);
   } catch {
     console.error(`  [ERR] git diff against "${base}" failed.`);
     process.exit(1);
   }
 
-  if (changedFiles.length === 0 && format !== "sarif") {
+  if (changedFiles.length === 0 && !wantsSarif) {
     console.log("  No changed files to scan.");
     return;
   }
 
-  const selected: SarifFinding[] = [];
+  const selected: SarifEntry[] = [];
   let preExistingHidden = 0;
 
   for (const relPath of changedFiles) {
@@ -148,22 +156,30 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
         kept = filterToAddedLines(findings, added);
         preExistingHidden += findings.length - kept.length;
       }
-      for (const { rule, line } of kept) {
-        selected.push({ file: relPath, rule, line });
+      for (const keptFinding of kept) {
+        selected.push({ file: relPath, line: keptFinding.line, rule: keptFinding.rule });
       }
     } catch { /* skip */ }
   }
 
-  const allFindings = selected.map(({ file, rule, line }) => ({
-    file, severity: rule.severity, name: rule.name, id: rule.id, line, fix: rule.fix,
-  }));
+  const allFindings = [];
+  for (const entry of selected) {
+    allFindings.push({
+      file: entry.file,
+      severity: entry.rule.severity,
+      name: entry.rule.name,
+      id: entry.rule.id,
+      line: entry.line,
+      fix: entry.rule.fix,
+    });
+  }
   const mode = allLines ? "all changed lines" : "newly-introduced lines only";
 
   let result: string;
-  if (format === "sarif") {
-    const { formatSarif } = await import("../tools/export-sarif.js");
-    result = formatSarif(selected);
-  } else if (format === "json") {
+  if (wantsSarif) {
+    const sarif = await import("../tools/export-sarif.js");
+    result = sarif.renderSarifDocument(selected);
+  } else if (format !== "markdown") {
     const critical = allFindings.filter(f => f.severity === "critical").length;
     const high = allFindings.filter(f => f.severity === "high").length;
     const medium = allFindings.filter(f => f.severity === "medium").length;
@@ -209,8 +225,8 @@ export async function runDiffScan(requestedBase: string | undefined, flags: Reco
         critical: ["critical"],
       };
       const levels = failLevels[failOn] || failLevels.critical;
-      // Let a piped report finish flushing even when the gate fails.
-      if (allFindings.some(f => levels.includes(f.severity))) process.exitCode = 1;
+      const gateTripped = allFindings.some((finding) => levels.includes(finding.severity));
+      if (gateTripped) process.exitCode = 1;
     }
   }
 }
@@ -237,8 +253,10 @@ export async function runFileCheck(filePath: string, flags: Record<string, strin
   const findings = analyzeFileAtPath(content, resolved, undefined);
   let result: string;
   if (format === "sarif") {
-    const { formatSarif } = await import("../tools/export-sarif.js");
-    result = formatSarif(findings.map(({ rule, line }) => ({ file: resolved, rule, line })));
+    const sarif = await import("../tools/export-sarif.js");
+    result = sarif.renderSarifDocument(
+      findings.map((finding) => ({ file: resolved, line: finding.line, rule: finding.rule })),
+    );
   } else if (format === "agent") {
     // Agent-native contract: finding + exact-edit + confidence + verify step.
     const { buildAgentReport } = await import("../tools/agent-output.js");
@@ -256,8 +274,8 @@ export async function runFileCheck(filePath: string, flags: Record<string, strin
   }
 
   // check command defaults to --fail-on critical (security tool should exit 1 for critical findings)
-  const failOn = getStringFlag(flags, "fail-on") ?? "critical";
-  if (shouldFail(result, failOn)) process.exitCode = 1;
+  const gateLevel = getStringFlag(flags, "fail-on") ?? "critical";
+  if (shouldFail(result, gateLevel)) process.exitCode = 1;
 }
 
 export async function handleScanCommand(args: string[]): Promise<void> {
@@ -270,7 +288,9 @@ export async function handleScanCommand(args: string[]): Promise<void> {
   }
   const targetPath = positional[0] ?? ".";
   if (targetPath !== "." && existsSync(targetPath) && !statSync(targetPath).isDirectory()) {
-    if (flags.format !== "sarif") console.log(`  [INFO] "${targetPath}" is a file. Running: guardvibe check ${targetPath}\n`);
+    if (getStringFlag(flags, "format") !== "sarif") {
+      console.log(`  [INFO] "${targetPath}" is a file. Running: guardvibe check ${targetPath}\n`);
+    }
     await runFileCheck(targetPath, flags);
   } else {
     await runDirectoryScan(targetPath, flags);

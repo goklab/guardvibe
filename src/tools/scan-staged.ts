@@ -1,7 +1,7 @@
 import { execFileSync } from "child_process";
 import { formatFindingsJson, type Finding } from "./check-code.js";
 import { analyzeFileAtPath, detectFileLanguage } from "./file-security.js";
-import { formatSarif } from "./export-sarif.js";
+import { renderSarifDocument } from "./export-sarif.js";
 import { getAddedLinesStaged, filterToAddedLines } from "./diff-aware.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { securityBanner } from "../utils/banner.js";
@@ -13,12 +13,12 @@ interface StagedResult {
 
 function getStagedFiles(cwd: string): string[] {
   try {
-    const output = execFileSync("git", ["diff", "--cached", "--name-only", "-z"], {
+    const output = execFileSync("git", ["diff", "--cached", "--name-only", "-z", "--"], {
       cwd,
       encoding: "utf-8",
       timeout: 5000,
     });
-    return output.split("\0").filter(Boolean);
+    return output.split("\0").filter((name) => name.length > 0);
   } catch {
     return [];
   }
@@ -42,7 +42,10 @@ function detectLanguage(filePath: string): string | null {
 
 export function scanStaged(
   cwd: string = process.cwd(),
-  format: "markdown" | "json" | "sarif" = "markdown",
+  format:
+    | "markdown"
+    | "json"
+    | "sarif" = "markdown",
   rules?: SecurityRule[],
   opts: { diffAware?: boolean } = {},
 ): string {
@@ -51,7 +54,8 @@ export function scanStaged(
   const diffAware = opts.diffAware !== false;
   const stagedFiles = getStagedFiles(cwd);
 
-  if (stagedFiles.length === 0 && format !== "sarif") {
+  const sarifRequested = format === "sarif";
+  if (stagedFiles.length === 0 && !sarifRequested) {
     return [
       "# GuardVibe Pre-Commit Report",
       "",
@@ -88,12 +92,15 @@ export function scanStaged(
     }
   }
 
-  if (format === "sarif") {
-    return formatSarif(results.flatMap(({ path, findings }) =>
-      findings.map(({ rule, line }) => ({ file: path, rule, line }))
-    ));
-  }
-
+  if (sarifRequested) return renderSarifDocument(
+    results.flatMap((fileResult) =>
+      fileResult.findings.map((finding) => ({
+        file: fileResult.path,
+        line: finding.line,
+        rule: finding.rule,
+      })),
+    ),
+  );
   const scannedCount = stagedFiles.length - skippedFiles.length;
   const allFindings = results.flatMap(r => r.findings);
   const totalCritical = allFindings.filter(f => f.rule.severity === "critical").length;

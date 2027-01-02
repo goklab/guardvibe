@@ -73,11 +73,7 @@ export function shouldFail(result: string, failOn: string): boolean {
   // Try JSON format first
   try {
     const parsed = JSON.parse(result);
-    if (parsed.version === "2.1.0" && Array.isArray(parsed.runs)) {
-      return parsed.runs.some((run: { results: { properties: { severity: string } }[] }) =>
-        run.results.some(f => failLevels.includes(f.properties.severity))
-      );
-    }
+    if (isSarifDocument(parsed)) return sarifHasSeverity(parsed, failLevels);
     if (parsed.summary) {
       return failLevels.some(level => (parsed.summary[level] ?? 0) > 0);
     }
@@ -89,4 +85,22 @@ export function shouldFail(result: string, failOn: string): boolean {
   // Markdown format: check for [SEVERITY] tags
   const tags = failLevels.map(l => `[${l.toUpperCase()}]`);
   return tags.some(tag => result.includes(tag));
+}
+
+type SarifLike = { runs: Array<{ results?: Array<{ properties?: { severity?: string } }> }> };
+
+function isSarifDocument(value: unknown): value is SarifLike {
+  if (!value || typeof value !== "object") return false;
+  const doc = value as { version?: unknown; runs?: unknown };
+  return doc.version === "2.1.0" && Array.isArray(doc.runs);
+}
+
+function sarifHasSeverity(doc: SarifLike, threshold: string[]): boolean {
+  for (const run of doc.runs) {
+    for (const result of run.results ?? []) {
+      const severity = result.properties?.severity;
+      if (severity !== undefined && threshold.includes(severity)) return true;
+    }
+  }
+  return false;
 }

@@ -10,19 +10,71 @@ import { walkDirectory } from "../utils/walk-directory.js";
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
 
-export interface SarifFinding {
-  file: string;
-  line: number;
-  rule: SecurityRule;
+/** A single finding selected by a caller, with the path it was found in. */
+export type SarifEntry = {
+  file: string; // path as it should appear in the report
+  line: number; // 1-based line of the finding
+  rule: SecurityRule; // rule or synthetic rule that produced the finding
+};
+
+type SarifLevel = "error" | "warning" | "note";
+
+const SARIF_SCHEMA_URL =
+  "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json";
+const PROJECT_URL = "https://guardvibe.dev";
+
+function levelForSeverity(severity: string): SarifLevel {
+  switch (severity) {
+    case "critical":
+    case "high":
+      return "error";
+    case "medium":
+      return "warning";
+    default:
+      return "note";
+  }
 }
 
-function severityToLevel(severity: string): "error" | "warning" | "note" {
-  if (severity === "critical" || severity === "high") return "error";
-  if (severity === "medium") return "warning";
-  return "note";
+function artifactUri(file: string): string {
+  if (isAbsolute(file)) return file;
+  return file
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
 }
 
-export function exportSarif(path: string, rules?: SecurityRule[]): string {
+function ruleDescriptor(rule: SecurityRule): Record<string, unknown> {
+  const properties: Record<string, unknown> = { tags: [rule.owasp] };
+  if (rule.compliance) properties.compliance = rule.compliance;
+  return {
+    id: rule.id,
+    name: rule.name,
+    shortDescription: { text: rule.name },
+    fullDescription: { text: rule.description },
+    helpUri: PROJECT_URL,
+    properties,
+  };
+}
+
+function resultEntry(entry: SarifEntry): Record<string, unknown> {
+  const { rule } = entry;
+  return {
+    ruleId: rule.id,
+    level: levelForSeverity(rule.severity),
+    properties: { severity: rule.severity },
+    message: { text: rule.name + ": " + rule.description + " Fix: " + rule.fix },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: { uri: artifactUri(entry.file) },
+          region: { startLine: entry.line },
+        },
+      },
+    ],
+  };
+}
+
+export const exportSarif = (path: string, rules?: SecurityRule[]): string => {
   const scanRoot = resolve(path);
   const config = loadConfig(scanRoot);
   const excludes = new Set([...DEFAULT_EXCLUDES, ...config.scan.exclude]);
@@ -33,7 +85,7 @@ export function exportSarif(path: string, rules?: SecurityRule[]): string {
   if (isFile) filePaths.push(scanRoot);
   else walkDirectory(scanRoot, true, excludes, filePaths);
 
-  const results: SarifFinding[] = [];
+  const entries: SarifEntry[] = [];
 
   for (const filePath of filePaths) {
     try {
@@ -44,64 +96,46 @@ export function exportSarif(path: string, rules?: SecurityRule[]): string {
 
       const findings = analyzeFileAtPath(content, filePath, scanRoot, rules);
 
-      for (const { rule, line } of findings) {
-        results.push({ file: filePath, rule, line });
+      for (const finding of findings) {
+        entries.push({ file: filePath, line: finding.line, rule: finding.rule });
       }
     } catch { /* skip */ }
   }
 
-  return formatSarif(results);
-}
-
-/** Render the caller's exact selection, including synthetic rules, without source snippets. */
-export function formatSarif(findings: SarifFinding[]): string {
-  const rules = new Map<string, SecurityRule>();
-  const allResults = findings.map(({ file, line, rule }) => {
-    rules.set(rule.id, rule);
-    // Git paths are repository-relative. Encode each segment so # and ? stay in the filename.
-    const uri = isAbsolute(file) ? file : file.split("/").map(encodeURIComponent).join("/");
-    return {
-      ruleId: rule.id,
-      level: severityToLevel(rule.severity),
-      // SARIF collapses critical and high to "error". Preserve the exact CLI gate level.
-      properties: { severity: rule.severity },
-      message: { text: `${rule.name}: ${rule.description} Fix: ${rule.fix}` },
-      locations: [{
-        physicalLocation: {
-          artifactLocation: { uri },
-          region: { startLine: line },
-        },
-      }],
-    };
-  });
-  const sarifRules = [...rules.values()]
-    .map(r => ({
-      id: r.id,
-      name: r.name,
-      shortDescription: { text: r.name },
-      fullDescription: { text: r.description },
-      helpUri: `https://guardvibe.dev`,
-      properties: {
-        tags: [r.owasp],
-        ...(r.compliance ? { compliance: r.compliance } : {}),
-      },
-    }));
-
-  const sarif = {
-    $schema: "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  return renderSarifDocument(entries);
+};
+/**
+ * Serializes exactly the findings passed in, keeping their order.
+ * Rule descriptors are built from the finding objects, so rules that are not
+ * part of the static catalog are listed as well. Source text is never included.
+ */
+export function renderSarifDocument(entries: readonly SarifEntry[]): string {
+  const descriptors = new Map<string, SecurityRule>();
+  const results: Record<string, unknown>[] = [];
+  for (const entry of entries) {
+    if (!descriptors.has(entry.rule.id)) descriptors.set(entry.rule.id, entry.rule);
+    results.push(resultEntry(entry));
+  }
+  const document = {
+    $schema: SARIF_SCHEMA_URL,
     version: "2.1.0",
-    runs: [{
-      tool: {
-        driver: {
-          name: "GuardVibe",
-          version: _pkg.version,
-          informationUri: "https://guardvibe.dev",
-          rules: sarifRules,
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "GuardVibe",
+            version: _pkg.version,
+            informationUri: PROJECT_URL,
+            rules: Array.from(descriptors.values(), ruleDescriptor),
+          },
         },
+        results,
       },
-      results: allResults,
-    }],
+    ],
   };
 
-  return JSON.stringify(sarif, null, 2);
+  return JSON.stringify(document, null, 2);
 }
+
+/** Backwards-compatible name for the SARIF serializer. */
+export const formatSarif = renderSarifDocument;

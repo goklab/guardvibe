@@ -107,8 +107,8 @@ npx guardvibe ci github              # Generate GitHub Actions workflow
 # Pre-commit / CI
 npx guardvibe-scan                   # Scan staged files (for pre-commit)
 npx guardvibe-scan --format sarif --output results.sarif  # CI mode
-npx guardvibe diff origin/main --format sarif --fail-on high --output pr.sarif
-npx guardvibe scan --staged --format sarif --output staged.sarif
+npx guardvibe diff origin/main --format sarif --fail-on high --output pr.sarif   # added lines vs a base ref
+npx guardvibe scan --staged --format sarif --output staged.sarif               # staged index content
 
 # Options (scan commands)
 #   --format <type>     scan / diff: markdown|json|sarif
@@ -123,19 +123,22 @@ npx guardvibe scan --staged --format sarif --output staged.sarif
 #   --full              Bypass response-size caps (50 JSON / 30 markdown / 200-file taint)
 ```
 
-### SARIF for Git changes
+### SARIF output for changed code
 
-Use `diff` with a locally available base ref to report added lines in the working
-tree. Use `scan --staged` for the Git index, including partially staged files.
-Both commands accept `--all-lines` to include existing findings in the selected
-files. An empty selection still produces a SARIF 2.1.0 report.
+`guardvibe diff <base> --format sarif` compares the working tree with a base ref
+that is available locally and reports findings on the lines that were added.
+`guardvibe scan --staged --format sarif` looks at the Git index instead, so a file
+that was staged and then edited again is judged by its staged content. Pass
+`--all-lines` to either command to include findings that were already present in
+the selected files. If nothing is selected, the output is still a valid SARIF 2.1.0
+document with no results.
 
-The CLI writes the report even when `--fail-on` makes the command exit 1.
-In GitHub Actions, run the upload step with `if: always()` so reviewers can see
-the findings. Each result preserves the original GuardVibe severity in
-`properties.severity` because SARIF maps both high and critical to `error`.
-Use `--fail-on none` for report-only operation.
-
+When `--fail-on` causes exit code 1, the SARIF file or stdout report is still
+written in full. In a GitHub Actions workflow, give the SARIF upload step
+`if: always()` so the report is uploaded after a failed gate. SARIF uses the
+level `error` for both high and critical findings, so every result also records
+the original GuardVibe severity under `properties.severity`, and the gate uses
+that value. Pass `--fail-on none` to produce the report without failing.
 ## Prompt-Level Security (Shift Left)
 
 Most vulnerabilities in AI-generated code are born in the prompt: "add login to my app" says nothing about password hashing, session handling, or rate limiting — so the model picks defaults, and the defaults are where the CVEs live. `secure_prompt` moves the security gate to **before code generation**: it analyzes the raw prompt, detects the stack and attack surfaces it implies, matches them against GuardVibe's rule set, and returns a directive the host LLM uses to rewrite the prompt with security requirements embedded.
