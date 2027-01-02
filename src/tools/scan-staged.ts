@@ -6,6 +6,7 @@ import { renderSarifDocument } from "./export-sarif.js";
 import { getAddedLinesStaged, filterToAddedLines } from "./diff-aware.js";
 import type { SecurityRule } from "../data/rules/types.js";
 import { securityBanner } from "../utils/banner.js";
+import { calculateScore, scoreToGrade } from "../utils/scoring.js";
 
 interface StagedResult {
   path: string;
@@ -109,10 +110,8 @@ export function scanStaged(
   const totalHigh = allFindings.filter(f => f.rule.severity === "high").length;
   const totalMedium = allFindings.filter(f => f.rule.severity === "medium").length;
   const totalIssues = totalCritical + totalHigh + totalMedium;
-  const weightedIssues = totalCritical * 10 + totalHigh * 3 + totalMedium * 1;
-  const density = weightedIssues / Math.max(scannedCount, 1);
-  const score = Math.max(0, Math.min(100, Math.round(100 - density * 20)));
-  const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : score >= 25 ? "D" : "F";
+  const score = calculateScore(totalCritical, totalHigh, totalMedium, scannedCount);
+  const grade = scoreToGrade(score);
 
   if (isCapturing()) {
     try {

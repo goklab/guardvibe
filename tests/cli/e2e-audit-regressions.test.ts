@@ -432,13 +432,7 @@ describe("E2E audit regressions", () => {
     const taint = taintAudit.sections.find(s => s.name === "taint");
     assert(taint && taint.findings > 0, "taint section should report the SSRF flow");
     const codeSection = taintAudit.sections.find(s => s.name === "code");
-    const baseline = calculateScore(codeSection?.critical ?? 0, codeSection?.high ?? 0, codeSection?.medium ?? 0, taintAudit.coverage.filesScanned || 1);
-    const nonCodeCritical = taintAudit.summary.critical - (codeSection?.critical ?? 0);
-    const nonCodeHigh = taintAudit.summary.high - (codeSection?.high ?? 0);
-    const nonCodeMedium = taintAudit.summary.medium - (codeSection?.medium ?? 0);
-    let expected = Math.max(0, baseline - (nonCodeCritical * 5 + nonCodeHigh * 3 + nonCodeMedium * 1));
-    if (taintAudit.summary.critical > 0) expected = Math.min(expected, 60);
-    else if (taintAudit.summary.high > 0) expected = Math.min(expected, 75);
+    const expected = calculateScore(taintAudit.summary.critical, taintAudit.summary.high, taintAudit.summary.medium, taintAudit.coverage.filesScanned || 1);
     assert.equal(taintAudit.score, expected, `taint/secret findings must be deducted once, got ${taintAudit.score} expected ${expected}`);
     if (taintAudit.summary.high > 0) assert(taintAudit.score <= 75, `high findings must cap the audit score, got ${taintAudit.score}`);
   });

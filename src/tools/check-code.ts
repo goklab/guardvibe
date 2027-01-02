@@ -5,11 +5,13 @@ import { loadConfig } from "../utils/config.js";
 import { customAuthGuardPattern } from "./auth-coverage.js";
 import { loadIgnoreFile, isIgnored } from "../utils/ignore.js";
 import { securityBanner } from "../utils/banner.js";
+import { calculateScore, scoreToGrade } from "../utils/scoring.js";
 import { looksMinified } from "../utils/constants.js";
 import { isPublicFilePath, isPublicHttpPath, routePathFromMatch } from "../utils/public-routes.js";
 import { paramReachesSink, bolaOwnershipGuarded, bolaMutationGuarded, regexpArgIsConstant } from "./ast-engine.js";
 import { handlerBodyHasAuth } from "./auth-snippet.js";
 import { PrecisionContext, isTestPath } from "../data/rules/precision.js";
+import { isLockVersionRule, lockfileName, parseLockedVersions } from "../utils/lockfile-versions.js";
 
 export interface Finding {
   rule: SecurityRule;
@@ -921,6 +923,31 @@ export function analyzeCode(
             Array.from(code.matchAll(/^FROM\s+\S+\s+AS\s+(\w[\w.-]*)/gim)).map(m => m[1].toLowerCase()),
           )
         : null;
+
+    // In lockfiles, dependency declarations are ranges declared by other packages.
+    // Evaluate version rules against the resolved versions of installed packages.
+    if (isLockVersionRule(rule.id) && lockfileName(filePath)) {
+      const locked = parseLockedVersions(code, filePath!);
+      if (locked !== null) {
+        for (const entry of locked) {
+          rule.pattern.lastIndex = 0;
+          const candidate = JSON.stringify(entry.name) + ": " + JSON.stringify(entry.version);
+          const found = rule.pattern.exec(candidate);
+          rule.pattern.lastIndex = 0;
+          if (found && !isLineSuppressed(suppressions, entry.line, rule.id)) {
+            findings.push({
+              rule: effectiveRule,
+              match: candidate.substring(0, 80),
+              line: entry.line,
+              confidence: "high",
+            });
+          }
+        }
+        continue;
+      }
+      // Unrecognized or malformed lockfiles: do not infer installed versions.
+      continue;
+    }
 
     let match: RegExpExecArray | null;
     while ((match = rule.pattern.exec(code)) !== null) {
@@ -1872,13 +1899,8 @@ function formatBuddyOutput(findings: Finding[], filePath?: string): string {
     if (sev in counts) counts[sev]++;
   }
 
-  let score = 100;
-  score -= counts.critical * 15;
-  score -= counts.high * 8;
-  score -= counts.medium * 3;
-  score -= counts.low * 1;
-  score = Math.max(0, Math.min(100, score));
-  const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 50 ? "C" : score >= 25 ? "D" : "F";
+  const score = calculateScore(counts.critical, counts.high, counts.medium);
+  const grade = scoreToGrade(score);
 
   const faces: Record<string, string> = {
     A: "\\[^_^]/",

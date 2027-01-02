@@ -24,7 +24,7 @@ import { loadConfig } from "../utils/config.js";
 import { isExcludedFilename } from "../utils/constants.js";
 import { walkJsFiles } from "../utils/safe-walk.js";
 import { detectConfigDrift } from "../utils/config.js";
-import { calculateScore, scoreToGrade, CRITICAL_SCORE_CAP, HIGH_SCORE_CAP } from "../utils/scoring.js";
+import { calculateScore, scoreToGrade } from "../utils/scoring.js";
 
 const _require = createRequire(import.meta.url);
 const _pkg = _require("../../package.json") as { version: string };
@@ -551,16 +551,8 @@ export async function runFullAudit(
   const totalFindings = sections.reduce((s, sec) => s + sec.findings, 0);
   const rulesApplied = rules.length > 0 ? rules.length : 429;
 
-  // Adjust score to reflect ALL sections, not just code
-  // Each critical finding deducts 5 points, high deducts 3, medium deducts 1
-  // Score from code scan is the baseline, other sections reduce it further
-  const nonCodeCritical = totalCritical - (sections.find(s => s.name === "code")?.critical ?? 0);
-  const nonCodeHigh = totalHigh - (sections.find(s => s.name === "code")?.high ?? 0);
-  const nonCodeMedium = totalMedium - (sections.find(s => s.name === "code")?.medium ?? 0);
-  const deduction = (nonCodeCritical * 5) + (nonCodeHigh * 3) + (nonCodeMedium * 1);
-  score = Math.max(0, score - deduction);
-  if (totalCritical > 0) score = Math.min(score, CRITICAL_SCORE_CAP);
-  else if (totalHigh > 0) score = Math.min(score, HIGH_SCORE_CAP);
+  // Calculate the final score from findings across all sections.
+  score = calculateScore(totalCritical, totalHigh, totalMedium, filesScanned || 1);
   grade = scoreToGrade(score);
 
   const verdict = computeVerdict(totalCritical, totalHigh, totalMedium);

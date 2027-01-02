@@ -397,10 +397,7 @@ export function buildSyncPayload(data: unknown, target: SyncTarget, credential?:
   const filesScanned = [metadata.filesScanned, obj.filesScanned, coverage.filesScanned, summary.filesScanned, summary.files, summary.changedFiles]
     .find((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0) ?? (singleFile ? 1 : 0);
 
-  const originalScore = [obj.score, summary.score, summary.complianceScore]
-    .find((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const score = Math.round(Math.max(0, Math.min(100,
-    originalScore ?? calculateScore(counts.critical, counts.high, counts.medium, Math.max(1, filesScanned)))));
+  const score = calculateScore(counts.critical, counts.high, counts.medium, Math.max(1, filesScanned));
 
   const project = text(target.project, process.env.GUARDVIBE_PROJECT, credential?.project, git.repo, git.root ? basename(git.root) : undefined, basename(root)) || "default";
   return {

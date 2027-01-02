@@ -37,11 +37,7 @@ export interface GuardVibeConfig {
    *  e.g. [{"path": "/blog", "reason": "Public page"}]
    *  These are excluded from auth-coverage unprotected count. */
   authExceptions?: Array<{ path: string; reason: string }>;
-  /** Score calculation tweaks. Default density model is "linear" (matches
-   *  pre-v3.0.50 behavior). Set to "exponential" for smoother decay past
-   *  density 5 — projects with many medium findings will see slightly higher
-   *  scores under exponential, projects with concentrated criticals will see
-   *  lower. CI gates set on absolute score should keep the default. */
+  /** Retained for compatibility. All accepted values use the standard scoring formula. */
   scoring?: {
     densityModel?: "linear" | "exponential";
   };

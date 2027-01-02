@@ -79,7 +79,7 @@ Create a `.guardviberc` JSON file in your project root to customize GuardVibe be
 | `compliance.failOn` | `string` | `"high"` | Minimum severity that causes compliance failure |
 | `compliance.exceptions` | `PolicyException[]` | `[]` | Approved exceptions with expiration dates |
 | `compliance.requiredControls` | `string[]` | -- | Controls that must pass regardless of exceptions |
-| `scoring.densityModel` | `"linear" \| "exponential"` | `"linear"` | Score decay curve. `linear` matches pre-v3.0.50 (cliff at density 5). `exponential` keeps resolution past density 5 — smoother decay for large repos. Severity caps (1+ critical → max C/60, 1+ high → max B/75) apply under both. |
+| `scoring.densityModel` | `linear`, `exponential` | `linear` | Retained for compatibility. Both values use the [standard scoring formula](scoring.md). |
 
 ## Inline Suppression
 

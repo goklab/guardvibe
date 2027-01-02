@@ -1,3 +1,5 @@
+import { calculateScore, scoreToGrade } from "./scoring.js";
+
 /**
  * Shared security summary banner — appended to the end of every CLI command output.
  * Gives users an instant, human-readable security status in one line.
@@ -24,23 +26,15 @@ export interface BannerInput {
  * Compute grade from score.
  */
 function gradeFromScore(score: number): string {
-  if (score >= 90) return "A";
-  if (score >= 75) return "B";
-  if (score >= 60) return "C";
-  if (score >= 40) return "D";
-  return "F";
+  return scoreToGrade(score);
 }
 
 /**
  * Compute score from findings if not provided.
- * Uses weighted density formula consistent with scan-directory.ts.
  */
 function computeScore(input: BannerInput): number {
   if (input.score !== undefined) return input.score;
-  const files = Math.max(input.filesScanned ?? 1, 1);
-  const weighted = input.critical * 15 + input.high * 5 + input.medium * 0.5;
-  const density = weighted / files;
-  return Math.max(0, Math.min(100, Math.round(100 - Math.min(density, 5) * 20)));
+  return calculateScore(input.critical, input.high, input.medium, input.filesScanned ?? 1);
 }
 
 /**

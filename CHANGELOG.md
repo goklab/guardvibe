@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Use a score based on severity counts with diminishing penalties, consistent across the CLI and dashboard.
+- Check dependency versions in lockfiles against installed package entries.
+
 ## [3.110.1] - 2027-01-02
 
 This release supersedes 3.110.0, which was tagged on GitHub but not published to npm.

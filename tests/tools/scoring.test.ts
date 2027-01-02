@@ -9,10 +9,12 @@ describe("check_project scoring", () => {
   });
 
   it("scores poorly for critical issues", () => {
-    const result = checkProject([
-      { path: "src/bad.ts", content: 'const password = "abc"\nconst key = "AKIAIOSFODNN7EXAMPLE"' },
-    ]);
-    assert(result.includes("Security Score: D") || result.includes("Security Score: F"));
+    const content = 'const password = "abc"\nconst key = "AKIAIOSFODNN7EXAMPLE"';
+    const result = checkProject([{ path: "src/bad.ts", content }]);
+    assert(result.includes("Security Score: C"));
+
+    const many = checkProject(Array.from({ length: 30 }, (_, i) => ({ path: "src/bad" + i + ".ts", content })));
+    assert(many.includes("Security Score: D") || many.includes("Security Score: F"));
   });
 
   it("skips unsupported file extensions", () => {
