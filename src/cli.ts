@@ -57,7 +57,7 @@ function printUsage(): void {
     npx guardvibe compliance [path]     Compliance report (--framework SOC2|GDPR|...)
     npx guardvibe deep-scan <file>   LLM-powered deep scan (IDOR, business logic, race conditions)
     npx guardvibe slopscan [path]    Detect AI-hallucinated / slopsquatted packages (--offline = deterministic-only)
-    npx guardvibe login <key>        Save a key and enable optional dashboard sync
+    npx guardvibe login [key]        Save a key and enable optional dashboard sync
     npx guardvibe whoami             Show dashboard sync status
     npx guardvibe logout             Remove the saved key and stop dashboard sync
     npx guardvibe init <platform>    Setup MCP server configuration
@@ -160,9 +160,9 @@ async function main(): Promise<void> {
 
   if (command === "login" || command === "logout" || command === "whoami") {
     const account = await import("./cli/sync-account.js");
-    if (command === "login") account.runLogin(subArgs);
+    if (command === "login") await account.runLogin(subArgs);
     else if (command === "logout") account.runLogout();
-    else account.runWhoami();
+    else await account.runWhoami();
     return;
   }
 

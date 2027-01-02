@@ -70,6 +70,7 @@ describe("Optional dashboard sync", () => {
       'globalThis.fetch = async (url, options) => {',
       '  fs.appendFileSync(process.env.GV_TEST_LOG, JSON.stringify({url:String(url), auth:options && options.headers && options.headers.Authorization, body:options && options.body ? JSON.parse(options.body) : null}) + String.fromCharCode(10));',
       '  if (process.env.GV_TEST_FAIL === "1") throw new Error("offline");',
+      '  if (String(url).endsWith("/api/account/whoami")) return new Response(JSON.stringify({email_masked:"samp…@example.com",plan:"yearly",label:"Founder"}), {status:200});',
       '  return new Response("{}", {status:201});',
       '};',
     ].join(NL));
@@ -174,13 +175,18 @@ describe("Optional dashboard sync", () => {
     const login = cli(["login", "-", "--project", "saved-project"], {}, repo, KEY + NL);
     assert.equal(login.status, 0, login.stderr);
     assert.ok(!login.stdout.includes(KEY));
-    assert.ok(!login.stdout.includes("7890"));
+    assert.match(login.stdout, /key ••••7890/);
     assert.ok(!login.stderr.includes(KEY));
     if (process.platform !== "win32") assert.equal(statSync(configPath()).mode & 0o777, 0o600);
     const who = cli(["whoami"]);
     assert.equal(who.status, 0);
     assert.ok(!who.stdout.includes(KEY));
-    assert.deepEqual(requests(), []);
+    assert.match(who.stdout, /Signed in as samp…@example.com · Founder · key ••••7890/);
+    assert.deepEqual(requests().map(r => r.url), [
+      "https://www.guardvibe.dev/api/account/whoami",
+      "https://www.guardvibe.dev/api/account/whoami",
+    ]);
+    clear();
 
     await mcp();
     assert.equal(requests().length, 1);
