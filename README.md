@@ -81,7 +81,7 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
-- **v3.110.1** — Hide saved keys completely in login and status output
+- **v3.110.1** — Improved rule precision; login and status output no longer show any part of the key
 
 - **v3.110.0** — Optional dashboard sync for CLI and MCP, login and logout commands, --exclude for directory scans
 - **v3.109.1** — Internal refactor of SARIF reporting; documentation updates.

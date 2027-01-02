@@ -9,8 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.110.1] - 2027-01-02
 
+This release supersedes 3.110.0, which was tagged on GitHub but not published to npm.
+
 ### Changed
 
+- Improved rule precision.
 - Login and status commands no longer print any part of the saved key.
 
 
