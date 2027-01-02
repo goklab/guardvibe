@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.109.1] - 2027-01-02
+
+### Changed
+
+- Internal refactor of SARIF reporting; documentation updates.
+
 ## [3.109.0] - 2027-01-02
 
 ### Added — 5 rules from daily intel (777 → 782 rules)

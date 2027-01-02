@@ -81,9 +81,9 @@ Most security tools are built for enterprise security teams. GuardVibe is built 
 
 ## What's new
 
+- **v3.109.1** — Internal refactor of SARIF reporting; documentation updates.
 - **v3.109.0** — Exact-version malware IOCs for four trojanized MCP server forks (mcp-sequential-thinking-kit, mcp-memory-kit, mcp-everything-kit, mcp-filesystem-kit) and mcp-usdt-invoice
 - **v3.108.0** — Exact-version malware IOCs for @dforge-core/dforge-mcp, gadgethumans-mcp, @ironwallet/mcp-server, sanka-baileyss and @oneprolabs/hyperbdr-workflow
-- **v3.107.0** — Vite+ code execution, ws and js-yaml denial of service, HTML Minifier template injection, and an exact-version malware IOC for @senpi/runtime
 
 New CVE rules ship almost every day. Full history: [CHANGELOG.md](https://github.com/goklab/guardvibe/blob/main/CHANGELOG.md) · [Releases](https://github.com/goklab/guardvibe/releases)
 
